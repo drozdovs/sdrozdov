@@ -7,9 +7,9 @@
     <meta name="color-scheme" content="dark light">
 
     <!-- Основное SEO и канонический адрес -->
-    <title>Sergey Drozdov</title>
-    <meta name="description" content="Sergey Drozdov — личный сайт. Блог, Lovvee, соцсети и контакты.">
-    <meta name="keywords" content="Sergey Drozdov, drozdov, блог, Lovvee, личный сайт, sdrozdov">
+    <title>Sergey Drozdov — Photographer &amp; Videographer</title>
+    <meta name="description" content="Sergey Drozdov — фотограф и видеограф. Проекты, соцсети и контакты.">
+    <meta name="keywords" content="Sergey Drozdov, Drozdov, photographer, videographer, фотограф, видеограф, Lovvee, sdrozdov">
     <meta name="author" content="Sergey Drozdov">
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
     <link rel="canonical" href="https://sdrozdov.com/">
@@ -24,7 +24,7 @@
     <meta name="supported-ai-protocols" content="llms-txt, agent-skills, mcp-card">
 
     <!-- Предзагрузка DNS для поддоменов -->
-    <link rel="dns-prefetch" href="https://blog.sdrozdov.com">
+    <link rel="dns-prefetch" href="https://sergeydrozdov.com">
     <link rel="dns-prefetch" href="https://lovvee.ru">
 
     <!-- Иконки для веба и Apple устройств -->
@@ -32,24 +32,29 @@
     <link rel="icon" type="image/png" sizes="192x192" href="favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-    <meta property="og:image:alt" content="Sergey Drozdov">
     <meta name="twitter:image:alt" content="Sergey Drozdov">
 
     <!-- Open Graph (соцсети и мессенджеры) -->
-    <meta property="og:title" content="Sergey Drozdov">
-    <meta property="og:description" content="Sergey Drozdov — блог, Lovvee, соцсети и контакты.">
+    <meta property="og:title" content="Sergey Drozdov — Photographer &amp; Videographer">
+    <meta property="og:description" content="Sergey Drozdov — фотограф и видеограф. Проекты, соцсети и контакты.">
     <meta property="og:type" content="profile">
     <meta property="og:profile:first_name" content="Sergey">
     <meta property="og:profile:last_name" content="Drozdov">
     <meta property="og:profile:username" content="drozdows">
     <meta property="og:url" content="https://sdrozdov.com/">
-    <meta property="og:image" content="https://sdrozdov.com/avatar.jpg">
+    <meta property="og:image" content="https://sdrozdov.com/preview.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Sergey Drozdov — Photographer &amp; Videographer">
+    <meta property="og:site_name" content="Sergey Drozdov">
+    <meta property="og:locale" content="ru_RU">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Sergey Drozdov">
-    <meta name="twitter:description" content="Sergey Drozdov — блог, Lovvee, соцсети и контакты.">
-    <meta name="twitter:image" content="https://sdrozdov.com/avatar.jpg">
+    <meta name="twitter:title" content="Sergey Drozdov — Photographer &amp; Videographer">
+    <meta name="twitter:description" content="Sergey Drozdov — фотограф и видеограф. Проекты, соцсети и контакты.">
+    <meta name="twitter:image" content="https://sdrozdov.com/preview.jpg">
 
     <!-- Микроразметка Schema.org (JSON-LD) со связкой графа знаний -->
     <script type="application/ld+json">
@@ -62,7 +67,7 @@
           "url": "https://sdrozdov.com/",
           "name": "Sergey Drozdov",
           "inLanguage": "ru",
-          "description": "Sergey Drozdov: блог, проект Lovvee, соцсети и контакты.",
+          "description": "Sergey Drozdov — фотограф и видеограф. Проекты: sergeydrozdov.com и Lovvee.",
           "publisher": {
             "@id": "https://sdrozdov.com/#person"
           }
@@ -71,7 +76,7 @@
           "@type": "ProfilePage",
           "@id": "https://sdrozdov.com/#profilepage",
           "url": "https://sdrozdov.com/",
-          "name": "Sergey Drozdov — личный сайт",
+          "name": "Sergey Drozdov — Photographer & Videographer",
           "isPartOf": {
             "@id": "https://sdrozdov.com/#website"
           },
@@ -85,11 +90,17 @@
           "name": "Sergey Drozdov",
           "givenName": "Sergey",
           "familyName": "Drozdov",
+          "jobTitle": "Photographer & Videographer",
+          "knowsAbout": [
+            "Photography",
+            "Videography",
+            "Content Creation"
+          ],
           "url": "https://sdrozdov.com/",
           "image": "https://sdrozdov.com/avatar.jpg",
           "telephone": "+7-993-255-00-35",
           "sameAs": [
-            "https://blog.sdrozdov.com",
+            "https://sergeydrozdov.com",
             "https://lovvee.ru",
             "https://instagram.com/drozdov.dop",
             "https://www.youtube.com/drozdovdop",
@@ -106,12 +117,21 @@
     <script>
       // Тема до отрисовки, чтобы не мигало
       (function () {
+        document.documentElement.classList.add('js');
         var t = null;
         try { t = localStorage.getItem('theme'); } catch (e) {}
         if (t !== 'light' && t !== 'dark') {
           t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
         }
         document.documentElement.setAttribute('data-theme', t);
+
+        // Страховка: если основной скрипт не отработал, не оставлять страницу под прелоадером
+        setTimeout(function () {
+          if (window.__siteReady) return;
+          var pre = document.getElementById('preloader');
+          if (pre) pre.hidden = true;
+          document.documentElement.classList.add('is-ready');
+        }, 3000);
       })();
     </script>
 
@@ -185,6 +205,12 @@
             display: grid;
             place-items: center;
             box-shadow: 0 0 0 4px transparent, 0 0 0 0 var(--ring);
+            transition: transform .35s cubic-bezier(.22, .61, .36, 1), box-shadow .35s ease;
+        }
+
+        .avatar:hover {
+            transform: scale(1.04);
+            box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--faint);
         }
 
         .avatar img {
@@ -232,11 +258,18 @@
             background: transparent;
             color: var(--dim);
             cursor: pointer;
-            transition: color .15s, border-color .15s, background .15s;
+            transition: color .15s, border-color .15s, background .15s, transform .15s;
         }
 
         .theme-btn:hover { color: var(--fg); border-color: var(--dim); }
+        .theme-btn:active { transform: scale(.92); }
         .theme-btn svg { width: 17px; height: 17px; }
+        .theme-btn.is-turning svg { animation: theme-turn .5s cubic-bezier(.22, .61, .36, 1); }
+
+        @keyframes theme-turn {
+            from { transform: rotate(-120deg) scale(.6); opacity: 0; }
+            to { transform: none; opacity: 1; }
+        }
 
         html[data-theme="dark"] .theme-btn .i-sun { display: block; }
         html[data-theme="dark"] .theme-btn .i-moon { display: none; }
@@ -271,10 +304,10 @@
             list-style: none;
             margin: 0 0 24px;
             padding: 0;
-            border-top: 1px solid var(--line);
         }
 
         nav li { border-bottom: 1px solid var(--line); }
+        nav li:first-child { border-top: 1px solid var(--line); }
 
         nav a {
             display: flex;
@@ -283,7 +316,7 @@
             gap: 14px;
             padding: 8px 2px;
             font-size: 15px;
-            transition: color .15s, padding-left .15s;
+            transition: color .2s ease, padding-left .25s cubic-bezier(.22, .61, .36, 1);
         }
 
         nav a:hover { color: var(--accent); padding-left: 5px; }
@@ -317,6 +350,100 @@
             color: var(--faint);
         }
 
+        /* ---------- Прелоадер: счётчик 0–100% ---------- */
+        .preloader {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: none;
+            place-items: center;
+            background: var(--bg);
+            opacity: 1;
+            visibility: visible;
+            transition: opacity .5s ease, visibility 0s linear 0s;
+        }
+
+        .js .preloader { display: grid; }
+        .preloader[hidden] { display: none; }
+
+        .preloader.is-done {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .5s ease, visibility 0s linear .5s;
+        }
+
+        .loader {
+            width: 112px;
+            display: grid;
+            gap: 10px;
+            animation: loader-in .5s cubic-bezier(.22, .61, .36, 1) both;
+        }
+
+        .loader__value {
+            display: flex;
+            align-items: baseline;
+            justify-content: flex-end;
+            gap: 2px;
+            font-family: var(--mono);
+            color: var(--fg);
+            line-height: 1;
+        }
+
+        #loaderNum {
+            font-size: 26px;
+            font-weight: 500;
+            letter-spacing: -0.04em;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .loader__pct {
+            font-size: 12px;
+            color: var(--dim);
+        }
+
+        .loader__track {
+            position: relative;
+            height: 1px;
+            background: var(--line);
+            border-radius: 1px;
+            overflow: hidden;
+        }
+
+        .loader__fill {
+            position: absolute;
+            inset: 0;
+            background: var(--fg);
+            transform-origin: left center;
+            transform: scaleX(var(--p, 0));
+        }
+
+        @keyframes loader-in {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        /* ---------- Появление (только при включённом JS) ---------- */
+        .js .rise { opacity: 0; }
+
+        .js.is-ready .rise {
+            animation: rise .56s cubic-bezier(.22, .61, .36, 1) both;
+            animation-delay: calc(var(--i, 0) * 50ms);
+        }
+
+        @keyframes rise {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: none; }
+        }
+
+        /* ---------- Смена темы без мигания ---------- */
+        html.theme-anim,
+        html.theme-anim *,
+        html.theme-anim *::before,
+        html.theme-anim *::after {
+            transition: background-color .25s ease, color .25s ease, border-color .25s ease, stroke .25s ease !important;
+        }
+
         /* ---------- Адаптив ---------- */
         @media (max-width: 480px) {
             main { padding: 30px 18px 28px; }
@@ -328,13 +455,25 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
-            * { transition: none !important; }
+            *, *::before, *::after {
+                transition: none !important;
+                animation: none !important;
+                transform: none !important;
+            }
+            .js .rise { opacity: 1; }
+            .js .preloader { display: none !important; }
         }
     </style>
 </head>
 <body itemscope itemtype="https://schema.org/Person">
+    <div class="preloader" id="preloader" aria-hidden="true">
+        <div class="loader">
+            <div class="loader__value"><span id="loaderNum">0</span><span class="loader__pct">%</span></div>
+            <div class="loader__track"><span class="loader__fill" id="loaderFill"></span></div>
+        </div>
+    </div>
     <main>
-        <div class="head">
+        <div class="head rise">
             <div class="avatar">
                 <span class="avatar__initials" aria-hidden="true">МБ</span>
                 <img src="avatar.jpg" alt="Sergey Drozdov" width="64" height="64" id="avatar" itemprop="image">
@@ -354,36 +493,36 @@
             </button>
         </div>
 
-        <p class="lead">Photographer &amp; Videographer. Создаю контент, снимаю, пишу и записываю.</p>
-        <p class="tags">#photo #humour #lifehacks #lifemoments #фото #юмор #лайфхаки ♾️</p>
+        <p class="lead rise">Photographer &amp; Videographer. Создаю контент, снимаю, пишу и записываю.</p>
+        <p class="tags rise">#photo #humour #lifehacks #lifemoments #фото #юмор #лайфхаки ♾️</p>
 
-        <p class="label">Проекты</p>
+        <p class="label rise">Проекты</p>
         <nav aria-label="Проекты">
             <ul>
-                <li><a href="https://blog.sdrozdov.com" target="_blank" rel="me">Блог <small>blog.sdrozdov.com</small></a></li>
-                <li><a href="https://lovvee.ru" target="_blank" rel="me">Lovvee <small>lovvee.ru</small></a></li>
+                <li class="rise"><a href="https://sergeydrozdov.com" target="_blank" rel="me">Проекты <small>sergeydrozdov.com</small></a></li>
+                <li class="rise"><a href="https://lovvee.ru" target="_blank" rel="me">Lovvee <small>lovvee.ru</small></a></li>
             </ul>
         </nav>
 
-        <p class="label">Соцсети</p>
+        <p class="label rise">Соцсети</p>
         <nav aria-label="Социальные сети">
             <ul>
-                <li><a href="https://instagram.com/drozdov.dop" target="_blank" rel="me">Instagram <small>drozdov.dop</small></a></li>
-                <li><a href="https://www.youtube.com/drozdovdop" target="_blank" rel="me">YouTube <small>drozdovdop</small></a></li>
-                <li><a href="https://t.me/drozdows" target="_blank" rel="me">Telegram <small>drozdows</small></a></li>
-                <li><a href="https://www.facebook.com/sergey.drozdov.108" target="_blank" rel="me">Facebook <small>sergey.drozdov.108</small></a></li>
-                <li><a href="https://ru.pinterest.com/drozdovdop/" target="_blank" rel="me">Pinterest <small>drozdovdop</small></a></li>
-                <li><a href="https://vk.ru/drozdows" target="_blank" rel="me">VK <small>drozdows</small></a></li>
+                <li class="rise"><a href="https://instagram.com/drozdov.dop" target="_blank" rel="me">Instagram <small>drozdov.dop</small></a></li>
+                <li class="rise"><a href="https://www.youtube.com/drozdovdop" target="_blank" rel="me">YouTube <small>drozdovdop</small></a></li>
+                <li class="rise"><a href="https://t.me/drozdows" target="_blank" rel="me">Telegram <small>drozdows</small></a></li>
+                <li class="rise"><a href="https://www.facebook.com/sergey.drozdov.108" target="_blank" rel="me">Facebook <small>sergey.drozdov.108</small></a></li>
+                <li class="rise"><a href="https://ru.pinterest.com/drozdovdop/" target="_blank" rel="me">Pinterest <small>drozdovdop</small></a></li>
+                <li class="rise"><a href="https://vk.ru/drozdows" target="_blank" rel="me">VK <small>drozdows</small></a></li>
             </ul>
         </nav>
 
-        <p class="label">Контакты</p>
-        <div class="contact">
+        <p class="label rise">Контакты</p>
+        <div class="contact rise">
             <p><a href="mailto:me@sdrozdov.com">me@sdrozdov.com</a></p>
             <p><a href="tel:+79932550035">+7 (993) 255-00-35</a></p>
         </div>
 
-        <footer>
+        <footer class="rise">
             <span>© <span id="year">2026</span> Sergey Drozdov</span>
             <span>sdrozdov.com</span>
         </footer>
@@ -393,11 +532,23 @@
       (function () {
         var root = document.documentElement;
         var btn = document.getElementById('themeBtn');
+        var themeTimer = null;
 
         btn.addEventListener('click', function () {
           var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+
+          // Плавная смена цветов всех элементов одновременно
+          root.classList.add('theme-anim');
+          clearTimeout(themeTimer);
+          themeTimer = setTimeout(function () { root.classList.remove('theme-anim'); }, 300);
+
           root.setAttribute('data-theme', next);
           try { localStorage.setItem('theme', next); } catch (e) {}
+
+          btn.classList.remove('is-turning');
+          void btn.offsetWidth;
+          btn.classList.add('is-turning');
+
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
             m.setAttribute('content', next === 'light' ? '#fbfbfa' : '#0b0b0d');
           });
@@ -408,6 +559,61 @@
         img.addEventListener('error', function () { img.remove(); });
 
         document.getElementById('year').textContent = new Date().getFullYear();
+
+        // Порядок появления элементов: одна последовательность с шагом 50ms
+        var items = document.querySelectorAll('.rise');
+        for (var i = 0; i < items.length; i++) {
+          items[i].style.setProperty('--i', i);
+        }
+
+        // Прелоадер: счётчик 0→100%. Реального прогресса загрузки браузер не отдаёт,
+        // поэтому значение плавно растёт к 90%, а после load дожимается до 100%.
+        // Цикл на setTimeout (не rAF), и есть жёсткий таймаут, чтобы не зависнуть.
+        var pre = document.getElementById('preloader');
+        var numEl = document.getElementById('loaderNum');
+        var fillEl = document.getElementById('loaderFill');
+        var MIN_MS = 900;
+        var MAX_MS = 3000;
+        var startAt = Date.now();
+        var loaded = document.readyState === 'complete';
+        var shown = 0;
+        var done = false;
+
+        function render(v) {
+          numEl.textContent = Math.round(v);
+          fillEl.style.setProperty('--p', (v / 100).toFixed(4));
+        }
+
+        function hidePreloader() {
+          if (done) return;
+          done = true;
+          render(100);
+          pre.classList.add('is-done');
+          root.classList.add('is-ready');
+          setTimeout(function () { pre.hidden = true; }, 550);
+        }
+
+        function tick() {
+          if (done) return;
+          var elapsed = Date.now() - startAt;
+          var target = loaded ? 100 : 90 * (1 - Math.exp(-elapsed / 600));
+          shown += Math.max(0.5, (target - shown) * 0.12);
+          if (shown > target) shown = target;
+          render(shown);
+
+          if (loaded && shown >= 99.5 && elapsed >= MIN_MS) {
+            setTimeout(hidePreloader, 200);
+            return;
+          }
+          setTimeout(tick, 16);
+        }
+
+        if (!loaded) {
+          window.addEventListener('load', function () { loaded = true; });
+        }
+        setTimeout(function () { loaded = true; }, MAX_MS);
+        setTimeout(hidePreloader, MAX_MS + 700);
+        tick();
       })();
     </script>
 
@@ -428,7 +634,7 @@
               return JSON.stringify({
                 name: 'Sergey Drozdov',
                 url: 'https://sdrozdov.com/',
-                blog: 'https://blog.sdrozdov.com',
+                projects: 'https://sergeydrozdov.com',
                 lovvee: 'https://lovvee.ru',
                 instagram: 'https://instagram.com/drozdov.dop',
                 youtube: 'https://www.youtube.com/drozdovdop',
@@ -444,5 +650,18 @@
         }
       })();
     </script>
+    <!-- Yandex.Metrika counter -->
+    <script type="text/javascript">
+        (function(m,e,t,r,i,k,a){
+            m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+            m[i].l=1*new Date();
+            for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+            k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+        })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=114884760', 'ym');
+
+        ym(114884760, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+    </script>
+    <noscript><div><img src="https://mc.yandex.ru/watch/114884760" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+    <!-- /Yandex.Metrika counter -->
 </body>
 </html>
