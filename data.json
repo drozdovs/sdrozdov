@@ -24,15 +24,9 @@
   },
   "projects": [
     {
-      "title": "Проекты",
-      "meta": "sergeydrozdov.com",
-      "url": "https://sergeydrozdov.com",
-      "icon": "camera"
-    },
-    {
       "title": "Lovvee",
       "meta": "lovvee.ru",
-      "url": "https://lovvee.ru",
+      "url": "https://lovvee.ru/",
       "icon": "heart"
     }
   ],
