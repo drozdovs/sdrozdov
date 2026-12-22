@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0b0b0d">
+    <meta name="theme-color" content="#0d0d0e">
     <meta name="color-scheme" content="dark light">
 
     <!-- Основное SEO и канонический адрес -->
@@ -23,9 +23,12 @@
     <meta name="ai-content-type" content="profile, creator, media-hub">
     <meta name="supported-ai-protocols" content="llms-txt, agent-skills, mcp-card">
 
-    <!-- Предзагрузка DNS для поддоменов -->
+    <!-- Предзагрузка DNS для поддоменов и шрифтов -->
     <link rel="dns-prefetch" href="https://sergeydrozdov.com">
     <link rel="dns-prefetch" href="https://lovvee.ru">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Иконки для веба и Apple устройств -->
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -118,12 +121,23 @@
       // Тема до отрисовки, чтобы не мигало
       (function () {
         document.documentElement.classList.add('js');
+        var isPreview = false;
+        try {
+          isPreview = (new URLSearchParams(window.location.search)).get('preview') === '1' && window.parent !== window;
+        } catch (e) {}
+        if (isPreview) {
+          document.documentElement.classList.add('is-preview', 'is-ready');
+          window.__siteReady = true;
+        }
+
         var t = null;
         try { t = localStorage.getItem('theme'); } catch (e) {}
         if (t !== 'light' && t !== 'dark') {
           t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
         }
         document.documentElement.setAttribute('data-theme', t);
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#f5f4f0' : '#0d0d0e');
 
         // Страховка: если основной скрипт не отработал, не оставлять страницу под прелоадером
         setTimeout(function () {
@@ -137,80 +151,144 @@
 
     <style>
         html[data-theme="dark"] {
-            --bg: #0b0b0d;
-            --fg: #e9e9ec;
-            --dim: #8a8a93;
-            --faint: #62626b;
-            --line: #1e1e23;
-            --accent: #7ee787;
-            --ring: rgba(126, 231, 135, .25);
-            --img-bg: #17171c;
+            --bg: #0d0d0e;
+            --bg-wash: radial-gradient(ellipse 90% 55% at 50% -12%, rgba(255, 255, 255, 0.045), transparent 72%);
+            --surface: #151517;
+            --surface-featured: linear-gradient(180deg, #19191c 0%, #141416 100%);
+            --surface-hover: #1d1d21;
+            --badge-bg: rgba(255, 255, 255, 0.045);
+            --badge-bg-hover: rgba(255, 255, 255, 0.085);
+            --border: rgba(255, 255, 255, 0.075);
+            --border-hover: rgba(255, 255, 255, 0.16);
+            --border-subtle: rgba(255, 255, 255, 0.055);
+            --fg: #f2f1ed;
+            --lead-fg: #c9c7c0;
+            --dim: #9a9891;
+            --faint: #67655f;
+            --accent: var(--custom-accent-dark, #7fd896);
+            --tag-bg: rgba(255, 255, 255, 0.035);
+            --tag-border: rgba(255, 255, 255, 0.07);
+            --img-bg: #1c1c20;
+            --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 26px -16px rgba(0, 0, 0, 0.65);
+            --shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 16px 32px -14px rgba(0, 0, 0, 0.78);
+            --shadow-avatar: 0 12px 28px -12px rgba(0, 0, 0, 0.75);
         }
 
         html[data-theme="light"] {
-            --bg: #fbfbfa;
-            --fg: #16161a;
-            --dim: #64646e;
-            --faint: #8b8b93;
-            --line: #e6e6e2;
-            --accent: #0a7d3c;
-            --ring: rgba(10, 125, 60, .18);
-            --img-bg: #ecece8;
+            --bg: #f5f4f0;
+            --bg-wash: radial-gradient(ellipse 90% 55% at 50% -12%, rgba(255, 255, 255, 0.9), transparent 72%);
+            --surface: #ffffff;
+            --surface-featured: linear-gradient(180deg, #ffffff 0%, #faf9f6 100%);
+            --surface-hover: #fcfcf9;
+            --badge-bg: rgba(22, 21, 19, 0.04);
+            --badge-bg-hover: rgba(22, 21, 19, 0.075);
+            --border: rgba(22, 21, 19, 0.08);
+            --border-hover: rgba(22, 21, 19, 0.18);
+            --border-subtle: rgba(22, 21, 19, 0.065);
+            --fg: #161513;
+            --lead-fg: #3b3935;
+            --dim: #615f59;
+            --faint: #8e8b83;
+            --accent: var(--custom-accent-light, #146c43);
+            --tag-bg: rgba(22, 21, 19, 0.038);
+            --tag-border: rgba(22, 21, 19, 0.075);
+            --img-bg: #e8e6df;
+            --shadow-card: 0 1px 2px rgba(22, 21, 19, 0.04), 0 8px 22px -14px rgba(22, 21, 19, 0.09);
+            --shadow-hover: 0 2px 5px rgba(22, 21, 19, 0.05), 0 14px 28px -12px rgba(22, 21, 19, 0.13);
+            --shadow-avatar: 0 12px 26px -12px rgba(22, 21, 19, 0.22);
         }
 
         :root {
-            --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
-            --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --sans: "Manrope", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+            --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+            --radius-lg: 18px;
+            --radius-md: 15px;
+            --avatar-radius: 22px;
         }
 
-        * { box-sizing: border-box; }
+        html[data-avatar-shape="circle"] { --avatar-radius: 50%; }
+        html[data-avatar-shape="square"] { --avatar-radius: 10px; }
+        html[data-avatar-shape="squircle"] { --avatar-radius: 22px; }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html {
+            min-height: 100%;
+            background-color: var(--bg);
+            background-image: var(--bg-wash);
+            background-repeat: no-repeat;
+            background-size: 100% 680px;
+            -webkit-text-size-adjust: 100%;
+        }
 
         body {
             margin: 0;
-            background: var(--bg);
+            min-height: 100svh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: transparent;
             color: var(--fg);
             font-family: var(--sans);
-            font-size: 18px;
-            line-height: 1.6;
+            font-size: 16px;
+            line-height: 1.55;
             -webkit-font-smoothing: antialiased;
-            transition: background-color .2s, color .2s;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
         }
 
-        a { color: inherit; text-decoration: none; }
-        :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+        a {
+            color: inherit;
+            text-decoration: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+            border-radius: 10px;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
 
         main {
-            max-width: 680px;
+            width: 100%;
+            max-width: 660px;
             margin: 0 auto;
-            padding: 56px 32px 44px;
+            padding: 44px 28px 36px;
         }
 
-        /* ---------- Шапка: фото + имя + тема ---------- */
+        /* ---------- Шапка профиля ---------- */
         .head {
             display: flex;
             align-items: center;
             gap: 18px;
-            margin-bottom: 28px;
+            margin-bottom: 18px;
         }
 
         .avatar {
             position: relative;
             flex: 0 0 auto;
-            width: 76px;
-            height: 76px;
-            border-radius: 50%;
+            width: 84px;
+            height: 84px;
+            border-radius: var(--avatar-radius);
             overflow: hidden;
             background: var(--img-bg);
-            border: 1px solid var(--line);
+            border: 1px solid var(--border-hover);
+            box-shadow: var(--shadow-avatar);
             display: grid;
             place-items: center;
-            box-shadow: 0 0 0 4px transparent, 0 0 0 0 var(--ring);
-            transition: transform .35s cubic-bezier(.22, .61, .36, 1), box-shadow .35s ease;
+            transition: transform 0.4s var(--ease-out), border-color 0.25s ease, box-shadow 0.35s ease, border-radius 0.3s ease;
         }
 
         .avatar:hover {
-            transform: scale(1.04);
-            box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--faint);
+            transform: scale(1.03);
+            border-color: var(--dim);
         }
 
         .avatar img {
@@ -219,31 +297,38 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
+            object-position: center 22%;
             display: block;
         }
 
         .avatar__initials {
             font-family: var(--mono);
             font-size: 22px;
-            font-weight: 600;
+            font-weight: 500;
             color: var(--dim);
-            letter-spacing: .02em;
+            letter-spacing: 0.04em;
             user-select: none;
         }
 
-        .head__text { min-width: 0; flex: 1 1 auto; }
+        .head__text {
+            min-width: 0;
+            flex: 1 1 auto;
+        }
 
         h1 {
-            font-size: clamp(22px, 3.6vw, 25px);
+            margin: 0;
+            font-size: clamp(24px, 4.5vw, 31px);
             font-weight: 600;
-            letter-spacing: -0.02em;
-            line-height: 1.25;
-            margin: 0 0 2px;
+            letter-spacing: -0.032em;
+            line-height: 1.15;
+            color: var(--fg);
         }
 
         .head__sub {
-            margin: 0;
-            font-size: 15px;
+            margin: 5px 0 0;
+            font-size: 14.5px;
+            font-weight: 500;
+            letter-spacing: -0.005em;
             color: var(--dim);
         }
 
@@ -254,21 +339,38 @@
             display: grid;
             place-items: center;
             border-radius: 50%;
-            border: 1px solid var(--line);
-            background: transparent;
+            border: 1px solid var(--border);
+            background: var(--surface);
             color: var(--dim);
+            box-shadow: var(--shadow-card);
             cursor: pointer;
-            transition: color .15s, border-color .15s, background .15s, transform .15s;
+            transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.2s var(--ease-out), box-shadow 0.2s ease;
         }
 
-        .theme-btn:hover { color: var(--fg); border-color: var(--dim); }
-        .theme-btn:active { transform: scale(.92); }
-        .theme-btn svg { width: 20px; height: 20px; }
-        .theme-btn.is-turning svg { animation: theme-turn .5s cubic-bezier(.22, .61, .36, 1); }
+        .theme-btn:hover {
+            color: var(--fg);
+            border-color: var(--border-hover);
+            background: var(--surface-hover);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .theme-btn:active {
+            transform: scale(0.93);
+        }
+
+        .theme-btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .theme-btn.is-turning svg {
+            animation: theme-turn 0.48s var(--ease-out);
+        }
 
         @keyframes theme-turn {
-            from { transform: rotate(-120deg) scale(.6); opacity: 0; }
-            to { transform: none; opacity: 1; }
+            from { transform: rotate(-110deg) scale(0.65); opacity: 0; }
+            to   { transform: none; opacity: 1; }
         }
 
         html[data-theme="dark"] .theme-btn .i-sun { display: block; }
@@ -276,77 +378,309 @@
         html[data-theme="light"] .theme-btn .i-sun { display: none; }
         html[data-theme="light"] .theme-btn .i-moon { display: block; }
 
-        /* ---------- Текст ---------- */
+        /* ---------- Описание и теги ---------- */
         .lead {
-            margin: 0 0 6px;
-            font-size: 17px;
-            color: var(--dim);
+            margin: 0 0 14px;
+            font-size: clamp(15.5px, 2.3vw, 17px);
+            font-weight: 400;
+            line-height: 1.58;
+            letter-spacing: -0.012em;
+            color: var(--lead-fg);
+            text-wrap: pretty;
         }
 
         .tags {
-            font-family: var(--mono);
-            font-size: 14px;
-            color: var(--faint);
-            margin: 0 0 32px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            margin: 0 0 30px;
         }
 
-        .label {
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 3.5px 9px;
+            border-radius: 999px;
+            background: var(--tag-bg);
+            border: 1px solid var(--tag-border);
             font-family: var(--mono);
-            font-size: 12.5px;
-            letter-spacing: .08em;
+            font-size: 11.5px;
+            line-height: 1.35;
+            color: var(--dim);
+            letter-spacing: -0.015em;
+        }
+
+        .tag--mark {
+            padding: 3.5px 8px;
+            font-family: var(--sans);
+        }
+
+        /* ---------- Заголовки разделов ---------- */
+        .label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            font-weight: 500;
+            letter-spacing: 0.1em;
             text-transform: uppercase;
             color: var(--faint);
-            margin: 0 0 4px;
+            margin: 0 0 12px;
         }
 
-        /* ---------- Списки ---------- */
-        nav ul {
+        .label::after {
+            content: "";
+            flex: 1 1 auto;
+            height: 1px;
+            background: var(--border-subtle);
+        }
+
+        /* ---------- Раздел: Проекты ---------- */
+        .projects-list {
             list-style: none;
-            margin: 0 0 30px;
+            margin: 0 0 28px;
             padding: 0;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
         }
 
-        nav li { border-bottom: 1px solid var(--line); }
-        nav li:first-child { border-top: 1px solid var(--line); }
-
-        nav a {
+        .project-card {
             display: flex;
-            align-items: baseline;
+            flex-direction: column;
             justify-content: space-between;
-            gap: 16px;
-            padding: 11px 2px;
-            font-size: 17px;
-            transition: color .2s ease, padding-left .25s cubic-bezier(.22, .61, .36, 1);
+            gap: 18px;
+            min-height: 110px;
+            padding: 18px 20px;
+            border-radius: var(--radius-lg);
+            background: var(--surface-featured);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-card);
+            transition:
+                transform 0.28s var(--ease-out),
+                background 0.22s ease,
+                border-color 0.22s ease,
+                box-shadow 0.28s ease;
         }
 
-        nav a:hover { color: var(--accent); padding-left: 5px; }
+        .project-card:hover {
+            transform: translateY(-2px);
+            background: var(--surface-hover);
+            border-color: var(--border-hover);
+            box-shadow: var(--shadow-hover);
+        }
 
-        nav a small {
-            font-family: var(--mono);
-            font-size: 13px;
+        .project-card:active {
+            transform: translateY(0) scale(0.99);
+        }
+
+        .project-card__top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .card-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: var(--badge-bg);
+            border: 1px solid var(--border-subtle);
+            display: grid;
+            place-items: center;
+            color: var(--dim);
+            flex: 0 0 auto;
+            transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease;
+        }
+
+        .card-icon svg {
+            width: 17px;
+            height: 17px;
+        }
+
+        .project-card:hover .card-icon,
+        .social-card:hover .card-icon,
+        .contact-card:hover .card-icon {
+            background: var(--badge-bg-hover);
+            color: var(--fg);
+            border-color: var(--border);
+        }
+
+        .card-arrow {
+            width: 16px;
+            height: 16px;
             color: var(--faint);
+            flex: 0 0 auto;
+            transition: transform 0.28s var(--ease-out), color 0.22s ease;
+        }
+
+        .project-card:hover .card-arrow,
+        .social-card:hover .card-arrow,
+        .contact-card:hover .card-arrow {
+            color: var(--accent);
+            transform: translate(2px, -2px);
+        }
+
+        .project-card__title {
+            display: block;
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: -0.025em;
+            line-height: 1.25;
+            color: var(--fg);
+        }
+
+        .project-card__meta {
+            display: block;
+            margin-top: 4px;
+            font-family: var(--mono);
+            font-size: 12.5px;
             font-weight: 400;
+            color: var(--faint);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: color 0.22s ease;
+        }
+
+        .project-card:hover .project-card__meta {
+            color: var(--dim);
+        }
+
+        /* ---------- Раздел: Соцсети ---------- */
+        .socials-list {
+            list-style: none;
+            margin: 0 0 28px;
+            padding: 0;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .social-card {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 13px 15px;
+            border-radius: var(--radius-md);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-card);
+            transition:
+                transform 0.26s var(--ease-out),
+                background-color 0.2s ease,
+                border-color 0.2s ease,
+                box-shadow 0.26s ease;
+        }
+
+        .social-card:hover {
+            transform: translateY(-1.5px);
+            background: var(--surface-hover);
+            border-color: var(--border-hover);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .social-card:active {
+            transform: translateY(0) scale(0.99);
+        }
+
+        .social-card__body {
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+
+        .social-card__name {
+            display: block;
+            font-size: 15.5px;
+            font-weight: 600;
+            letter-spacing: -0.015em;
+            line-height: 1.25;
+            color: var(--fg);
+        }
+
+        .social-card__handle {
+            display: block;
+            margin-top: 2px;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 400;
+            color: var(--faint);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: color 0.2s ease;
+        }
+
+        .social-card:hover .social-card__handle {
+            color: var(--dim);
+        }
+
+        /* ---------- Раздел: Контакты ---------- */
+        .contact {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .contact p {
+            margin: 0;
+        }
+
+        .contact-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 13px 15px;
+            border-radius: var(--radius-md);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-card);
+            transition:
+                transform 0.26s var(--ease-out),
+                background-color 0.2s ease,
+                border-color 0.2s ease,
+                box-shadow 0.26s ease;
+        }
+
+        .contact-card:hover {
+            transform: translateY(-1.5px);
+            background: var(--surface-hover);
+            border-color: var(--border-hover);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .contact-card:active {
+            transform: translateY(0) scale(0.99);
+        }
+
+        .contact-card__value {
+            min-width: 0;
+            flex: 1 1 auto;
+            font-size: 14.5px;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+            font-variant-numeric: tabular-nums;
+            color: var(--fg);
+            overflow: hidden;
+            text-overflow: ellipsis;
             white-space: nowrap;
         }
 
-        nav a:hover small { color: var(--dim); }
-
-        /* ---------- Контакты ---------- */
-        .contact p { margin: 0 0 3px; font-size: 17px; }
-        .contact a { border-bottom: 1px solid var(--line); }
-        .contact a:hover { color: var(--accent); border-color: currentColor; }
-
         /* ---------- Футер ---------- */
         footer {
-            margin-top: 36px;
+            margin-top: 34px;
             padding-top: 18px;
-            border-top: 1px solid var(--line);
+            border-top: 1px solid var(--border-subtle);
             display: flex;
             justify-content: space-between;
+            align-items: center;
             gap: 12px;
             flex-wrap: wrap;
             font-family: var(--mono);
-            font-size: 13px;
+            font-size: 12.5px;
             color: var(--faint);
         }
 
@@ -360,53 +694,54 @@
             background: var(--bg);
             opacity: 1;
             visibility: visible;
-            transition: opacity .5s ease, visibility 0s linear 0s;
+            transition: opacity 0.5s ease, visibility 0s linear 0s;
         }
 
         .js .preloader { display: grid; }
+        .js.is-preview .preloader { display: none !important; }
         .preloader[hidden] { display: none; }
 
         .preloader.is-done {
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
-            transition: opacity .5s ease, visibility 0s linear .5s;
+            transition: opacity 0.5s ease, visibility 0s linear 0.5s;
         }
 
         .loader {
-            width: 130px;
+            width: 144px;
             display: grid;
             gap: 12px;
-            animation: loader-in .5s cubic-bezier(.22, .61, .36, 1) both;
+            animation: loader-in 0.5s var(--ease-out) both;
         }
 
         .loader__value {
             display: flex;
             align-items: baseline;
             justify-content: flex-end;
-            gap: 2px;
+            gap: 3px;
             font-family: var(--mono);
             color: var(--fg);
             line-height: 1;
         }
 
         #loaderNum {
-            font-size: 30px;
+            font-size: 28px;
             font-weight: 500;
             letter-spacing: -0.04em;
             font-variant-numeric: tabular-nums;
         }
 
         .loader__pct {
-            font-size: 14px;
+            font-size: 13px;
             color: var(--dim);
         }
 
         .loader__track {
             position: relative;
-            height: 1px;
-            background: var(--line);
-            border-radius: 1px;
+            height: 2px;
+            background: var(--border);
+            border-radius: 999px;
             overflow: hidden;
         }
 
@@ -414,6 +749,7 @@
             position: absolute;
             inset: 0;
             background: var(--fg);
+            border-radius: 999px;
             transform-origin: left center;
             transform: scaleX(var(--p, 0));
         }
@@ -425,15 +761,16 @@
 
         /* ---------- Появление (только при включённом JS) ---------- */
         .js .rise { opacity: 0; }
+        .js.is-preview .rise { opacity: 1; animation: none !important; }
 
         .js.is-ready .rise {
-            animation: rise .56s cubic-bezier(.22, .61, .36, 1) both;
-            animation-delay: calc(var(--i, 0) * 50ms);
+            animation: rise 0.58s var(--ease-out) both;
+            animation-delay: calc(var(--i, 0) * 42ms);
         }
 
         @keyframes rise {
-            from { opacity: 0; transform: translateY(12px); }
-            to { opacity: 1; transform: none; }
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: none; }
         }
 
         /* ---------- Смена темы без мигания ---------- */
@@ -441,17 +778,97 @@
         html.theme-anim *,
         html.theme-anim *::before,
         html.theme-anim *::after {
-            transition: background-color .25s ease, color .25s ease, border-color .25s ease, stroke .25s ease !important;
+            transition:
+                background-color 0.28s ease,
+                color 0.28s ease,
+                border-color 0.28s ease,
+                box-shadow 0.28s ease,
+                stroke 0.28s ease,
+                fill 0.28s ease !important;
         }
 
         /* ---------- Адаптив ---------- */
-        @media (max-width: 480px) {
-            main { padding: 36px 20px 32px; }
-            .avatar { width: 64px; height: 64px; }
-            .avatar__initials { font-size: 19px; }
-            .head { gap: 14px; margin-bottom: 22px; }
-            nav a { padding: 11px 0; font-size: 16.5px; }
-            nav a small { display: none; }
+        @media (max-width: 600px) {
+            body {
+                justify-content: flex-start;
+            }
+
+            main {
+                padding: 32px 18px 32px;
+            }
+
+            .head {
+                gap: 15px;
+                margin-bottom: 18px;
+            }
+
+            .avatar {
+                width: 72px;
+                height: 72px;
+            }
+
+            html[data-avatar-shape="squircle"] .avatar,
+            html:not([data-avatar-shape]) .avatar {
+                border-radius: 19px;
+            }
+
+            .avatar__initials {
+                font-size: 19px;
+            }
+
+            .head__sub {
+                font-size: 14px;
+            }
+
+            .theme-btn {
+                width: 40px;
+                height: 40px;
+            }
+
+            .tags {
+                margin-bottom: 26px;
+            }
+
+            .projects-list {
+                gap: 10px;
+                margin-bottom: 24px;
+            }
+
+            .project-card {
+                min-height: 102px;
+                padding: 15px 16px;
+                gap: 16px;
+            }
+
+            .project-card__title {
+                font-size: 16.5px;
+            }
+
+            .socials-list {
+                grid-template-columns: 1fr;
+                gap: 8px;
+                margin-bottom: 24px;
+            }
+
+            .contact {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+
+            footer {
+                margin-top: 30px;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .projects-list {
+                grid-template-columns: 1fr;
+            }
+
+            .project-card {
+                min-height: auto;
+                gap: 14px;
+            }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -472,103 +889,703 @@
             <div class="loader__track"><span class="loader__fill" id="loaderFill"></span></div>
         </div>
     </div>
+
     <main>
-        <div class="head rise">
-            <div class="avatar">
-                <span class="avatar__initials" aria-hidden="true">МБ</span>
-                <img src="avatar.jpg" alt="Sergey Drozdov" width="64" height="64" id="avatar" itemprop="image">
+        <header class="head rise">
+            <div class="avatar" id="avatarWrap">
+                <span class="avatar__initials" id="avatarInitials" aria-hidden="true">SD</span>
+                <img src="avatar.jpg" alt="Sergey Drozdov" width="84" height="84" id="avatar" itemprop="image">
             </div>
             <div class="head__text">
-                <h1 itemprop="name">Sergey Drozdov</h1>
-                <p class="head__sub">Digital creator</p>
+                <h1 id="profileName" itemprop="name">Sergey Drozdov</h1>
+                <p class="head__sub" id="profileSub">Digital creator</p>
             </div>
             <button class="theme-btn" type="button" id="themeBtn" aria-label="Переключить тему">
-                <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="4"/>
                     <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
                 </svg>
-                <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z"/>
                 </svg>
             </button>
+        </header>
+
+        <p class="lead rise" id="profileBio">Photographer &amp; Videographer. Создаю контент, снимаю, пишу и записываю.</p>
+
+        <div class="tags rise" id="profileTags" aria-label="Темы">
+            <span class="tag">#photo</span>
+            <span class="tag">#humour</span>
+            <span class="tag">#lifehacks</span>
+            <span class="tag">#lifemoments</span>
+            <span class="tag">#фото</span>
+            <span class="tag">#юмор</span>
+            <span class="tag">#лайфхаки</span>
+            <span class="tag tag--mark" aria-hidden="true">♾️</span>
         </div>
 
-        <p class="lead rise">Photographer &amp; Videographer. Создаю контент, снимаю, пишу и записываю.</p>
-        <p class="tags rise">#photo #humour #lifehacks #lifemoments #фото #юмор #лайфхаки ♾️</p>
+        <section id="projectsSection">
+            <p class="label rise" id="projectsLabel">Проекты</p>
+            <nav aria-label="Проекты">
+                <ul class="projects-list" id="projectsList">
+                    <li class="rise">
+                        <a class="project-card" href="https://sergeydrozdov.com" target="_blank" rel="noopener noreferrer me">
+                            <span class="project-card__top">
+                                <span class="card-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="5" width="18" height="14" rx="3"/>
+                                        <circle cx="12" cy="12" r="3.2"/>
+                                    </svg>
+                                </span>
+                                <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M7 17L17 7M8 7h9v9"/>
+                                </svg>
+                            </span>
+                            <span>
+                                <span class="project-card__title">Проекты</span>
+                                <small class="project-card__meta">sergeydrozdov.com</small>
+                            </span>
+                        </a>
+                    </li>
+                    <li class="rise">
+                        <a class="project-card" href="https://lovvee.ru" target="_blank" rel="noopener noreferrer me">
+                            <span class="project-card__top">
+                                <span class="card-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 20s-7-4.5-8.5-9A5 5 0 0112 6.5 5 5 0 0120.5 11C19 15.5 12 20 12 20z"/>
+                                    </svg>
+                                </span>
+                                <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M7 17L17 7M8 7h9v9"/>
+                                </svg>
+                            </span>
+                            <span>
+                                <span class="project-card__title">Lovvee</span>
+                                <small class="project-card__meta">lovvee.ru</small>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </section>
 
-        <p class="label rise">Проекты</p>
-        <nav aria-label="Проекты">
-            <ul>
-                <li class="rise"><a href="https://sergeydrozdov.com" target="_blank" rel="me">Проекты <small>sergeydrozdov.com</small></a></li>
-                <li class="rise"><a href="https://lovvee.ru" target="_blank" rel="me">Lovvee <small>lovvee.ru</small></a></li>
-            </ul>
-        </nav>
+        <section id="socialsSection">
+            <p class="label rise" id="socialsLabel">Соцсети</p>
+            <nav aria-label="Социальные сети">
+                <ul class="socials-list" id="socialsList">
+                    <li class="rise">
+                        <a class="social-card" href="https://instagram.com/drozdov.dop" target="_blank" rel="noopener noreferrer me">
+                            <span class="card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="18" height="18" rx="5"/>
+                                    <circle cx="12" cy="12" r="4"/>
+                                    <circle cx="17.2" cy="6.8" r="0.8" fill="currentColor" stroke="none"/>
+                                </svg>
+                            </span>
+                            <span class="social-card__body">
+                                <span class="social-card__name">Instagram</span>
+                                <small class="social-card__handle">drozdov.dop</small>
+                            </span>
+                            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 17L17 7M8 7h9v9"/>
+                            </svg>
+                        </a>
+                    </li>
+                    <li class="rise">
+                        <a class="social-card" href="https://www.youtube.com/drozdovdop" target="_blank" rel="noopener noreferrer me">
+                            <span class="card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2.5" y="5.5" width="19" height="13" rx="4"/>
+                                    <polygon points="10.2,9.2 15.6,12 10.2,14.8" fill="currentColor" stroke="none"/>
+                                </svg>
+                            </span>
+                            <span class="social-card__body">
+                                <span class="social-card__name">YouTube</span>
+                                <small class="social-card__handle">drozdovdop</small>
+                            </span>
+                            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 17L17 7M8 7h9v9"/>
+                            </svg>
+                        </a>
+                    </li>
+                    <li class="rise">
+                        <a class="social-card" href="https://t.me/drozdows" target="_blank" rel="noopener noreferrer me">
+                            <span class="card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 4.5L3 11.4l6.2 2.2L18.2 7.5l-6.6 7.5.2 4.5 3.3-3.1 4.1 2.9L21 4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="social-card__body">
+                                <span class="social-card__name">Telegram</span>
+                                <small class="social-card__handle">drozdows</small>
+                            </span>
+                            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 17L17 7M8 7h9v9"/>
+                            </svg>
+                        </a>
+                    </li>
+                    <li class="rise">
+                        <a class="social-card" href="https://www.facebook.com/sergey.drozdov.108" target="_blank" rel="noopener noreferrer me">
+                            <span class="card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M15.5 3.5h-2.7a3.8 3.8 0 00-3.8 3.8V10H6.5v3.2H9v7.3h3.4v-7.3h2.8l.6-3.2h-3.4V7.5c0-.6.5-1.1 1.1-1.1h2V3.5z"/>
+                                </svg>
+                            </span>
+                            <span class="social-card__body">
+                                <span class="social-card__name">Facebook</span>
+                                <small class="social-card__handle">sergey.drozdov.108</small>
+                            </span>
+                            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 17L17 7M8 7h9v9"/>
+                            </svg>
+                        </a>
+                    </li>
+                    <li class="rise">
+                        <a class="social-card" href="https://ru.pinterest.com/drozdovdop/" target="_blank" rel="noopener noreferrer me">
+                            <span class="card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <path d="M9.6 19.8l1.6-6.5"/>
+                                    <path d="M9.2 14.2c-.8-1-.9-2.7-.2-4.1.9-1.7 2.8-2.4 4.6-2 1.8.4 2.9 1.9 2.6 3.9-.3 2-1.8 3.2-3.4 3-.8-.1-1.3-.6-1.5-1.3"/>
+                                </svg>
+                            </span>
+                            <span class="social-card__body">
+                                <span class="social-card__name">Pinterest</span>
+                                <small class="social-card__handle">drozdovdop</small>
+                            </span>
+                            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 17L17 7M8 7h9v9"/>
+                            </svg>
+                        </a>
+                    </li>
+                    <li class="rise">
+                        <a class="social-card" href="https://vk.ru/drozdows" target="_blank" rel="noopener noreferrer me">
+                            <span class="card-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3.5 7.5c.3 4.8 3 9 8.7 9h.6v-3.2c1.9.2 3.3 1.5 3.9 3.2h3c-.8-2.6-2.8-4-4.1-4.5 1.3-.7 3.1-2.3 3.6-4.5h-2.8c-.6 2-2.2 3.7-3.6 3.9V7.5h-2.8v6.2c-1.5-.4-3.4-2.3-3.5-6.2H3.5z"/>
+                                </svg>
+                            </span>
+                            <span class="social-card__body">
+                                <span class="social-card__name">VK</span>
+                                <small class="social-card__handle">drozdows</small>
+                            </span>
+                            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 17L17 7M8 7h9v9"/>
+                            </svg>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </section>
 
-        <p class="label rise">Соцсети</p>
-        <nav aria-label="Социальные сети">
-            <ul>
-                <li class="rise"><a href="https://instagram.com/drozdov.dop" target="_blank" rel="me">Instagram <small>drozdov.dop</small></a></li>
-                <li class="rise"><a href="https://www.youtube.com/drozdovdop" target="_blank" rel="me">YouTube <small>drozdovdop</small></a></li>
-                <li class="rise"><a href="https://t.me/drozdows" target="_blank" rel="me">Telegram <small>drozdows</small></a></li>
-                <li class="rise"><a href="https://www.facebook.com/sergey.drozdov.108" target="_blank" rel="me">Facebook <small>sergey.drozdov.108</small></a></li>
-                <li class="rise"><a href="https://ru.pinterest.com/drozdovdop/" target="_blank" rel="me">Pinterest <small>drozdovdop</small></a></li>
-                <li class="rise"><a href="https://vk.ru/drozdows" target="_blank" rel="me">VK <small>drozdows</small></a></li>
-            </ul>
-        </nav>
-
-        <p class="label rise">Контакты</p>
-        <div class="contact rise">
-            <p><a href="mailto:me@sdrozdov.com">me@sdrozdov.com</a></p>
-            <p><a href="tel:+79932550035">+7 (993) 255-00-35</a></p>
-        </div>
+        <section id="contactsSection">
+            <p class="label rise" id="contactsLabel">Контакты</p>
+            <div class="contact rise" id="contactsList">
+                <p>
+                    <a class="contact-card" href="mailto:me@sdrozdov.com">
+                        <span class="card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                                <path d="M3.5 6.5L12 13l8.5-6.5"/>
+                            </svg>
+                        </span>
+                        <span class="contact-card__value">me@sdrozdov.com</span>
+                        <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M7 17L17 7M8 7h9v9"/>
+                        </svg>
+                    </a>
+                </p>
+                <p>
+                    <a class="contact-card" href="tel:+79932550035">
+                        <span class="card-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6.6 3.5h2.7l1.3 3.9-2 1.5a12.5 12.5 0 006.5 6.5l1.5-2 3.9 1.3v2.7a2 2 0 01-2 2A15.5 15.5 0 014.6 5.5a2 2 0 012-2z"/>
+                            </svg>
+                        </span>
+                        <span class="contact-card__value">+7 (993) 255-00-35</span>
+                        <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M7 17L17 7M8 7h9v9"/>
+                        </svg>
+                    </a>
+                </p>
+            </div>
+        </section>
 
         <footer class="rise">
-            <span>© <span id="year">2026</span> Sergey Drozdov</span>
-            <span>sdrozdov.com</span>
+            <span>© <span id="year">2026</span> <span id="footerName">Sergey Drozdov</span></span>
+            <span id="footerDomain">sdrozdov.com</span>
         </footer>
     </main>
 
     <script>
       (function () {
+        var SVG_NS = 'http://www.w3.org/2000/svg';
         var root = document.documentElement;
         var btn = document.getElementById('themeBtn');
         var themeTimer = null;
+        var isPreview = root.classList.contains('is-preview');
+
+        // Безопасная библиотека иконок (строгий белый список SVG-примитивов, без innerHTML)
+        var ICONS = {
+          camera: [
+            ['rect', { x: '3', y: '5', width: '18', height: '14', rx: '3' }],
+            ['circle', { cx: '12', cy: '12', r: '3.2' }]
+          ],
+          heart: [
+            ['path', { d: 'M12 20s-7-4.5-8.5-9A5 5 0 0112 6.5 5 5 0 0120.5 11C19 15.5 12 20 12 20z' }]
+          ],
+          globe: [
+            ['circle', { cx: '12', cy: '12', r: '9' }],
+            ['path', { d: 'M3.5 12h17M12 3a13.5 13.5 0 010 18M12 3a13.5 13.5 0 000 18' }]
+          ],
+          film: [
+            ['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2.5' }],
+            ['path', { d: 'M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4' }]
+          ],
+          sparkles: [
+            ['path', { d: 'M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z' }],
+            ['path', { d: 'M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z' }]
+          ],
+          folder: [
+            ['path', { d: 'M3 7a2 2 0 012-2h4.2l2 2H19a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z' }]
+          ],
+          briefcase: [
+            ['rect', { x: '3', y: '7', width: '18', height: '13', rx: '2.5' }],
+            ['path', { d: 'M9 7V5.5A1.5 1.5 0 0110.5 4h3A1.5 1.5 0 0115 5.5V7' }]
+          ],
+          play: [
+            ['circle', { cx: '12', cy: '12', r: '9' }],
+            ['polygon', { points: '10,8.5 16,12 10,15.5', fill: 'currentColor', stroke: 'none' }]
+          ],
+          instagram: [
+            ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '5' }],
+            ['circle', { cx: '12', cy: '12', r: '4' }],
+            ['circle', { cx: '17.2', cy: '6.8', r: '0.8', fill: 'currentColor', stroke: 'none' }]
+          ],
+          youtube: [
+            ['rect', { x: '2.5', y: '5.5', width: '19', height: '13', rx: '4' }],
+            ['polygon', { points: '10.2,9.2 15.6,12 10.2,14.8', fill: 'currentColor', stroke: 'none' }]
+          ],
+          telegram: [
+            ['path', { d: 'M21 4.5L3 11.4l6.2 2.2L18.2 7.5l-6.6 7.5.2 4.5 3.3-3.1 4.1 2.9L21 4.5z' }]
+          ],
+          facebook: [
+            ['path', { d: 'M15.5 3.5h-2.7a3.8 3.8 0 00-3.8 3.8V10H6.5v3.2H9v7.3h3.4v-7.3h2.8l.6-3.2h-3.4V7.5c0-.6.5-1.1 1.1-1.1h2V3.5z' }]
+          ],
+          pinterest: [
+            ['circle', { cx: '12', cy: '12', r: '9' }],
+            ['path', { d: 'M9.6 19.8l1.6-6.5' }],
+            ['path', { d: 'M9.2 14.2c-.8-1-.9-2.7-.2-4.1.9-1.7 2.8-2.4 4.6-2 1.8.4 2.9 1.9 2.6 3.9-.3 2-1.8 3.2-3.4 3-.8-.1-1.3-.6-1.5-1.3' }]
+          ],
+          vk: [
+            ['path', { d: 'M3.5 7.5c.3 4.8 3 9 8.7 9h.6v-3.2c1.9.2 3.3 1.5 3.9 3.2h3c-.8-2.6-2.8-4-4.1-4.5 1.3-.7 3.1-2.3 3.6-4.5h-2.8c-.6 2-2.2 3.7-3.6 3.9V7.5h-2.8v6.2c-1.5-.4-3.4-2.3-3.5-6.2H3.5z' }]
+          ],
+          x: [
+            ['path', { d: 'M4.5 4.5l15 15M19.5 4.5l-15 15' }]
+          ],
+          tiktok: [
+            ['path', { d: 'M14 4v10.5a3.5 3.5 0 11-2.5-3.35M14 4c1 2.2 2.8 3.6 5 3.8' }]
+          ],
+          linkedin: [
+            ['rect', { x: '3.5', y: '3.5', width: '17', height: '17', rx: '3' }],
+            ['path', { d: 'M8 10.5v6M8 7.5v.1M12 16.5v-6M12 12.2a2.3 2.3 0 014.5.7v3.6' }]
+          ],
+          github: [
+            ['path', { d: 'M9 19c-4 1.2-4-2-5.5-2.5M15 20.5v-3.2a2.8 2.8 0 00-.8-2.2c2.7-.3 5.5-1.3 5.5-6a4.7 4.7 0 00-1.2-3.2 4.3 4.3 0 00-.1-3.2s-1-.3-3.3 1.2a11.3 11.3 0 00-6 0C6.8 2.4 5.8 2.7 5.8 2.7a4.3 4.3 0 00-.1 3.2 4.7 4.7 0 00-1.2 3.2c0 4.7 2.8 5.7 5.5 6a2.8 2.8 0 00-.8 2.2v3.2' }]
+          ],
+          vimeo: [
+            ['path', { d: 'M3.5 8.5c1.2-1 2.5-1.8 3.3-1.2.8.6 1.2 3.4 1.7 5.2.5 1.8 1.2 3 2.3 3 1.7 0 4.5-3.2 6.2-6.2 1.2-2.2 1.7-3.8.5-4.3-1.3-.6-3 .6-3.7 2.2 1-.4 1.8.2 1.2 1.7-.6 1.5-2.1 3.2-2.7 3.2-.5 0-.8-1.4-1.3-3.3-.4-1.7-.9-3.6-2.4-3.6-1.5 0-3.3 1.4-5.1 3.3z' }]
+          ],
+          behance: [
+            ['path', { d: 'M3.5 16V8h4a2 2 0 010 4h-4m4 0a2.2 2.2 0 010 4h-4M14 10h5M13.5 13.5h6a3 3 0 10-1 2.2' }]
+          ],
+          mail: [
+            ['rect', { x: '3', y: '5', width: '18', height: '14', rx: '2.5' }],
+            ['path', { d: 'M3.5 6.5L12 13l8.5-6.5' }]
+          ],
+          phone: [
+            ['path', { d: 'M6.6 3.5h2.7l1.3 3.9-2 1.5a12.5 12.5 0 006.5 6.5l1.5-2 3.9 1.3v2.7a2 2 0 01-2 2A15.5 15.5 0 014.6 5.5a2 2 0 012-2z' }]
+          ],
+          link: [
+            ['path', { d: 'M10 14a4.2 4.2 0 006 0l2.5-2.5a4.2 4.2 0 00-6-6L11 7' }],
+            ['path', { d: 'M14 10a4.2 4.2 0 00-6 0L5.5 12.5a4.2 4.2 0 006 6L13 17' }]
+          ]
+        };
+
+        function createSvgIcon(name, strokeWidth) {
+          var defs = Object.prototype.hasOwnProperty.call(ICONS, name) ? ICONS[name] : ICONS.link;
+          var svg = document.createElementNS(SVG_NS, 'svg');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', strokeWidth || '1.7');
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          for (var i = 0; i < defs.length; i++) {
+            var el = document.createElementNS(SVG_NS, defs[i][0]);
+            var attrs = defs[i][1];
+            for (var k in attrs) {
+              if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+                el.setAttribute(k, attrs[k]);
+              }
+            }
+            svg.appendChild(el);
+          }
+          return svg;
+        }
+
+        function createArrowSvg() {
+          var svg = document.createElementNS(SVG_NS, 'svg');
+          svg.setAttribute('class', 'card-arrow');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '1.75');
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          svg.setAttribute('aria-hidden', 'true');
+          var path = document.createElementNS(SVG_NS, 'path');
+          path.setAttribute('d', 'M7 17L17 7M8 7h9v9');
+          svg.appendChild(path);
+          return svg;
+        }
+
+        // Строгая валидация строк, URL и цветов (защита от XSS, javascript: URI и CSS-инъекций)
+        function safeStr(v, maxLen) {
+          if (typeof v !== 'string') return '';
+          return v.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen || 200);
+        }
+
+        function safeHttpUrl(v) {
+          if (typeof v !== 'string') return null;
+          var s = v.trim();
+          if (!s || s.length > 500) return null;
+          try {
+            var u = new URL(s);
+            if (u.protocol === 'https:' || u.protocol === 'http:') return u.href;
+          } catch (e) {}
+          return null;
+        }
+
+        function safeAvatarSrc(v) {
+          if (typeof v !== 'string') return 'avatar.jpg';
+          var s = v.trim();
+          if (/^[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp)(\?[a-zA-Z0-9=&_-]+)?$/i.test(s)) return s;
+          if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length < 3000000) return s;
+          var http = safeHttpUrl(s);
+          return http || 'avatar.jpg';
+        }
+
+        function safeHex(v) {
+          if (typeof v !== 'string') return null;
+          return /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : null;
+        }
+
+        function safeContactHref(item) {
+          if (!item || typeof item !== 'object') return null;
+          var val = safeStr(item.value, 200);
+          if (item.type === 'email') {
+            if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(val)) return null;
+            return { href: 'mailto:' + val, external: false, icon: 'mail' };
+          }
+          if (item.type === 'phone') {
+            var cleaned = val.replace(/[^0-9+]/g, '');
+            if (cleaned.length < 5 || cleaned.length > 20) return null;
+            return { href: 'tel:' + cleaned, external: false, icon: 'phone' };
+          }
+          if (item.type === 'link') {
+            var url = safeHttpUrl(val);
+            if (!url) return null;
+            return { href: url, external: true, icon: 'link' };
+          }
+          return null;
+        }
+
+        function setTheme(next, animate) {
+          if (next !== 'light' && next !== 'dark') return;
+          if (animate) {
+            root.classList.add('theme-anim');
+            clearTimeout(themeTimer);
+            themeTimer = setTimeout(function () { root.classList.remove('theme-anim'); }, 320);
+          }
+          root.setAttribute('data-theme', next);
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+            m.setAttribute('content', next === 'light' ? '#f5f4f0' : '#0d0d0e');
+          });
+        }
 
         btn.addEventListener('click', function () {
           var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-
-          // Плавная смена цветов всех элементов одновременно
-          root.classList.add('theme-anim');
-          clearTimeout(themeTimer);
-          themeTimer = setTimeout(function () { root.classList.remove('theme-anim'); }, 300);
-
-          root.setAttribute('data-theme', next);
+          setTheme(next, true);
           try { localStorage.setItem('theme', next); } catch (e) {}
-
           btn.classList.remove('is-turning');
           void btn.offsetWidth;
           btn.classList.add('is-turning');
-
-          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-            m.setAttribute('content', next === 'light' ? '#fbfbfa' : '#0b0b0d');
-          });
         });
 
-        // Аватар: если файла нет — остаются инициалы
-        var img = document.getElementById('avatar');
-        img.addEventListener('error', function () { img.remove(); });
+        function bindAvatarError(imgEl) {
+          if (!imgEl) return;
+          imgEl.addEventListener('error', function () { imgEl.remove(); });
+        }
+        bindAvatarError(document.getElementById('avatar'));
 
         document.getElementById('year').textContent = new Date().getFullYear();
 
-        // Порядок появления элементов: одна последовательность с шагом 50ms
-        var items = document.querySelectorAll('.rise');
-        for (var i = 0; i < items.length; i++) {
-          items[i].style.setProperty('--i', i);
+        function applyRiseOrder() {
+          var items = document.querySelectorAll('.rise');
+          for (var i = 0; i < items.length; i++) {
+            items[i].style.setProperty('--i', i);
+          }
+        }
+        applyRiseOrder();
+
+        // Актуальные данные для WebMCP
+        window.__profileData = null;
+
+        function renderSiteData(raw, options) {
+          if (!raw || typeof raw !== 'object') return;
+          options = options || {};
+          window.__profileData = raw;
+
+          var profile = (raw.profile && typeof raw.profile === 'object') ? raw.profile : {};
+          var sections = (raw.sections && typeof raw.sections === 'object') ? raw.sections : {};
+          var appearance = (raw.appearance && typeof raw.appearance === 'object') ? raw.appearance : {};
+          var footer = (raw.footer && typeof raw.footer === 'object') ? raw.footer : {};
+          var seo = (raw.seo && typeof raw.seo === 'object') ? raw.seo : {};
+
+          // Оформление
+          var shape = appearance.avatarShape;
+          if (shape === 'squircle' || shape === 'circle' || shape === 'square') {
+            root.setAttribute('data-avatar-shape', shape);
+          }
+          var accentDark = safeHex(appearance.accentDark);
+          if (accentDark) root.style.setProperty('--custom-accent-dark', accentDark);
+          var accentLight = safeHex(appearance.accentLight);
+          if (accentLight) root.style.setProperty('--custom-accent-light', accentLight);
+
+          if (!options.keepTheme) {
+            var storedTheme = null;
+            try { storedTheme = localStorage.getItem('theme'); } catch (e) {}
+            if (storedTheme !== 'light' && storedTheme !== 'dark') {
+              if (appearance.defaultTheme === 'light' || appearance.defaultTheme === 'dark') {
+                setTheme(appearance.defaultTheme, false);
+              }
+            }
+          }
+
+          // SEO
+          var seoTitle = safeStr(seo.title, 160);
+          if (seoTitle) document.title = seoTitle;
+          var seoDesc = safeStr(seo.description, 320);
+          if (seoDesc) {
+            var descMeta = document.querySelector('meta[name="description"]');
+            if (descMeta) descMeta.setAttribute('content', seoDesc);
+          }
+
+          // Профиль
+          var name = safeStr(profile.name, 80);
+          if (name) document.getElementById('profileName').textContent = name;
+          var sub = safeStr(profile.subtitle, 100);
+          var subEl = document.getElementById('profileSub');
+          subEl.textContent = sub;
+          subEl.hidden = !sub;
+
+          var initials = safeStr(profile.initials, 4);
+          if (initials) document.getElementById('avatarInitials').textContent = initials;
+
+          var avatarWrap = document.getElementById('avatarWrap');
+          var avatarSrc = safeAvatarSrc(profile.avatar);
+          var currentImg = document.getElementById('avatar');
+          if (!currentImg) {
+            currentImg = document.createElement('img');
+            currentImg.id = 'avatar';
+            currentImg.width = 84;
+            currentImg.height = 84;
+            currentImg.setAttribute('itemprop', 'image');
+            bindAvatarError(currentImg);
+            avatarWrap.appendChild(currentImg);
+          }
+          if (currentImg.getAttribute('src') !== avatarSrc) {
+            currentImg.setAttribute('src', avatarSrc);
+          }
+          currentImg.setAttribute('alt', name || 'Avatar');
+
+          var bio = safeStr(profile.bio, 320);
+          var bioEl = document.getElementById('profileBio');
+          bioEl.textContent = bio;
+          bioEl.hidden = !bio;
+
+          // Теги
+          var tagsWrap = document.getElementById('profileTags');
+          tagsWrap.textContent = '';
+          var tagsList = Array.isArray(profile.tags) ? profile.tags.slice(0, 24) : [];
+          for (var t = 0; t < tagsList.length; t++) {
+            var tagText = safeStr(tagsList[t], 40);
+            if (!tagText) continue;
+            var span = document.createElement('span');
+            span.className = 'tag';
+            span.textContent = tagText;
+            tagsWrap.appendChild(span);
+          }
+          var tagMark = safeStr(profile.tagMark, 8);
+          if (tagMark) {
+            var mark = document.createElement('span');
+            mark.className = 'tag tag--mark';
+            mark.setAttribute('aria-hidden', 'true');
+            mark.textContent = tagMark;
+            tagsWrap.appendChild(mark);
+          }
+          tagsWrap.hidden = tagsWrap.childNodes.length === 0;
+
+          // Проекты
+          var projectsSection = document.getElementById('projectsSection');
+          var projectsLabel = document.getElementById('projectsLabel');
+          var projectsList = document.getElementById('projectsList');
+          projectsLabel.textContent = safeStr(sections.projectsLabel, 40) || 'Проекты';
+          projectsList.textContent = '';
+          var projects = Array.isArray(raw.projects) ? raw.projects.slice(0, 24) : [];
+          for (var p = 0; p < projects.length; p++) {
+            var proj = projects[p];
+            if (!proj || typeof proj !== 'object') continue;
+            var pUrl = safeHttpUrl(proj.url);
+            var pTitle = safeStr(proj.title, 80);
+            if (!pUrl || !pTitle) continue;
+
+            var li = document.createElement('li');
+            li.className = 'rise';
+            var a = document.createElement('a');
+            a.className = 'project-card';
+            a.setAttribute('href', pUrl);
+            a.setAttribute('target', '_blank');
+            a.setAttribute('rel', 'noopener noreferrer me');
+
+            var top = document.createElement('span');
+            top.className = 'project-card__top';
+            var iconWrap = document.createElement('span');
+            iconWrap.className = 'card-icon';
+            iconWrap.setAttribute('aria-hidden', 'true');
+            iconWrap.appendChild(createSvgIcon(safeStr(proj.icon, 20), '1.65'));
+            top.appendChild(iconWrap);
+            top.appendChild(createArrowSvg());
+
+            var bottom = document.createElement('span');
+            var titleEl = document.createElement('span');
+            titleEl.className = 'project-card__title';
+            titleEl.textContent = pTitle;
+            bottom.appendChild(titleEl);
+            var pMeta = safeStr(proj.meta, 80);
+            if (pMeta) {
+              var metaEl = document.createElement('small');
+              metaEl.className = 'project-card__meta';
+              metaEl.textContent = pMeta;
+              bottom.appendChild(metaEl);
+            }
+
+            a.appendChild(top);
+            a.appendChild(bottom);
+            li.appendChild(a);
+            projectsList.appendChild(li);
+          }
+          projectsSection.hidden = projectsList.childNodes.length === 0;
+
+          // Соцсети
+          var socialsSection = document.getElementById('socialsSection');
+          var socialsLabel = document.getElementById('socialsLabel');
+          var socialsList = document.getElementById('socialsList');
+          socialsLabel.textContent = safeStr(sections.socialsLabel, 40) || 'Соцсети';
+          socialsList.textContent = '';
+          var socials = Array.isArray(raw.socials) ? raw.socials.slice(0, 30) : [];
+          for (var s = 0; s < socials.length; s++) {
+            var soc = socials[s];
+            if (!soc || typeof soc !== 'object') continue;
+            var sUrl = safeHttpUrl(soc.url);
+            var sName = safeStr(soc.name, 60);
+            if (!sUrl || !sName) continue;
+
+            var sli = document.createElement('li');
+            sli.className = 'rise';
+            var sa = document.createElement('a');
+            sa.className = 'social-card';
+            sa.setAttribute('href', sUrl);
+            sa.setAttribute('target', '_blank');
+            sa.setAttribute('rel', 'noopener noreferrer me');
+
+            var sIconWrap = document.createElement('span');
+            sIconWrap.className = 'card-icon';
+            sIconWrap.setAttribute('aria-hidden', 'true');
+            sIconWrap.appendChild(createSvgIcon(safeStr(soc.icon, 20), '1.7'));
+
+            var sBody = document.createElement('span');
+            sBody.className = 'social-card__body';
+            var sNameEl = document.createElement('span');
+            sNameEl.className = 'social-card__name';
+            sNameEl.textContent = sName;
+            sBody.appendChild(sNameEl);
+            var sHandle = safeStr(soc.handle, 80);
+            if (sHandle) {
+              var sHandleEl = document.createElement('small');
+              sHandleEl.className = 'social-card__handle';
+              sHandleEl.textContent = sHandle;
+              sBody.appendChild(sHandleEl);
+            }
+
+            sa.appendChild(sIconWrap);
+            sa.appendChild(sBody);
+            sa.appendChild(createArrowSvg());
+            sli.appendChild(sa);
+            socialsList.appendChild(sli);
+          }
+          socialsSection.hidden = socialsList.childNodes.length === 0;
+
+          // Контакты
+          var contactsSection = document.getElementById('contactsSection');
+          var contactsLabel = document.getElementById('contactsLabel');
+          var contactsList = document.getElementById('contactsList');
+          contactsLabel.textContent = safeStr(sections.contactsLabel, 40) || 'Контакты';
+          contactsList.textContent = '';
+          var contacts = Array.isArray(raw.contacts) ? raw.contacts.slice(0, 12) : [];
+          for (var c = 0; c < contacts.length; c++) {
+            var contact = contacts[c];
+            var parsed = safeContactHref(contact);
+            if (!parsed) continue;
+            var cLabel = safeStr(contact.label, 80) || safeStr(contact.value, 80);
+
+            var cp = document.createElement('p');
+            var ca = document.createElement('a');
+            ca.className = 'contact-card';
+            ca.setAttribute('href', parsed.href);
+            if (parsed.external) {
+              ca.setAttribute('target', '_blank');
+              ca.setAttribute('rel', 'noopener noreferrer');
+            }
+
+            var cIconWrap = document.createElement('span');
+            cIconWrap.className = 'card-icon';
+            cIconWrap.setAttribute('aria-hidden', 'true');
+            cIconWrap.appendChild(createSvgIcon(parsed.icon, '1.7'));
+
+            var cVal = document.createElement('span');
+            cVal.className = 'contact-card__value';
+            cVal.textContent = cLabel;
+
+            ca.appendChild(cIconWrap);
+            ca.appendChild(cVal);
+            ca.appendChild(createArrowSvg());
+            cp.appendChild(ca);
+            contactsList.appendChild(cp);
+          }
+          contactsSection.hidden = contactsList.childNodes.length === 0;
+
+          // Футер
+          var fName = safeStr(footer.copyrightName, 80);
+          if (fName) document.getElementById('footerName').textContent = fName;
+          var fDomain = safeStr(footer.domain, 80);
+          document.getElementById('footerDomain').textContent = fDomain;
+
+          applyRiseOrder();
         }
 
-        // Прелоадер: счётчик 0→100%. Реального прогресса загрузки браузер не отдаёт,
-        // поэтому значение плавно растёт к 90%, а после load дожимается до 100%.
-        // Цикл на setTimeout (не rAF), и есть жёсткий таймаут, чтобы не зависнуть.
+        // Прелоадер: счётчик 0→100%
         var pre = document.getElementById('preloader');
         var numEl = document.getElementById('loaderNum');
         var fillEl = document.getElementById('loaderFill');
@@ -579,7 +1596,7 @@
         var shown = 0;
         var done = false;
 
-        function render(v) {
+        function renderProgress(v) {
           numEl.textContent = Math.round(v);
           fillEl.style.setProperty('--p', (v / 100).toFixed(4));
         }
@@ -587,7 +1604,8 @@
         function hidePreloader() {
           if (done) return;
           done = true;
-          render(100);
+          window.__siteReady = true;
+          renderProgress(100);
           pre.classList.add('is-done');
           root.classList.add('is-ready');
           setTimeout(function () { pre.hidden = true; }, 550);
@@ -599,7 +1617,7 @@
           var target = loaded ? 100 : 90 * (1 - Math.exp(-elapsed / 600));
           shown += Math.max(0.5, (target - shown) * 0.12);
           if (shown > target) shown = target;
-          render(shown);
+          renderProgress(shown);
 
           if (loaded && shown >= 99.5 && elapsed >= MIN_MS) {
             setTimeout(hidePreloader, 200);
@@ -608,12 +1626,49 @@
           setTimeout(tick, 16);
         }
 
-        if (!loaded) {
-          window.addEventListener('load', function () { loaded = true; });
+        if (isPreview) {
+          done = true;
+          pre.hidden = true;
+          // Режим предпросмотра для админ-панели (только тот же origin!)
+          window.addEventListener('message', function (ev) {
+            if (!ev || ev.origin !== window.location.origin || ev.origin === 'null') return;
+            if (!ev.data || typeof ev.data !== 'object') return;
+            if (ev.data.type === 'sd-preview') {
+              if (ev.data.theme === 'dark' || ev.data.theme === 'light') {
+                setTheme(ev.data.theme, false);
+              }
+              if (ev.data.payload) {
+                renderSiteData(ev.data.payload, { keepTheme: true });
+              }
+            }
+          });
+          try {
+            if (window.location.protocol !== 'file:' && window.location.origin && window.location.origin !== 'null') {
+              window.parent.postMessage({ type: 'sd-preview-ready' }, window.location.origin);
+            }
+          } catch (e) {}
+        } else {
+          if (!loaded) {
+            window.addEventListener('load', function () { loaded = true; });
+          }
+          setTimeout(function () { loaded = true; }, MAX_MS);
+          setTimeout(hidePreloader, MAX_MS + 700);
+          tick();
         }
-        setTimeout(function () { loaded = true; }, MAX_MS);
-        setTimeout(hidePreloader, MAX_MS + 700);
-        tick();
+
+        // Подгрузка data.json (на GitHub Pages и HTTP-сервере; при file:// остаётся статический фолбэк)
+        if (!isPreview && typeof fetch === 'function' && window.location.protocol !== 'file:') {
+          fetch('./data.json', { cache: 'no-cache' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+              if (!data) return;
+              renderSiteData(data);
+              if (data.appearance && data.appearance.showPreloader === false) {
+                hidePreloader();
+              }
+            })
+            .catch(function () {});
+        }
       })();
     </script>
 
@@ -631,6 +1686,9 @@
               additionalProperties: false
             },
             execute: async function () {
+              if (window.__profileData) {
+                return JSON.stringify(window.__profileData);
+              }
               return JSON.stringify({
                 name: 'Sergey Drozdov',
                 url: 'https://sdrozdov.com/',

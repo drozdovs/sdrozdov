@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "profile": {
+    "name": "Sergey Drozdov",
+    "subtitle": "Digital creator",
+    "initials": "SD",
+    "avatar": "avatar.jpg",
+    "bio": "Photographer & Videographer. Создаю контент, снимаю, пишу и записываю.",
+    "tags": [
+      "#photo",
+      "#humour",
+      "#lifehacks",
+      "#lifemoments",
+      "#фото",
+      "#юмор",
+      "#лайфхаки"
+    ],
+    "tagMark": "♾️"
+  },
+  "sections": {
+    "projectsLabel": "Проекты",
+    "socialsLabel": "Соцсети",
+    "contactsLabel": "Контакты"
+  },
+  "projects": [
+    {
+      "title": "Проекты",
+      "meta": "sergeydrozdov.com",
+      "url": "https://sergeydrozdov.com",
+      "icon": "camera"
+    },
+    {
+      "title": "Lovvee",
+      "meta": "lovvee.ru",
+      "url": "https://lovvee.ru",
+      "icon": "heart"
+    }
+  ],
+  "socials": [
+    {
+      "name": "Instagram",
+      "handle": "drozdov.dop",
+      "url": "https://instagram.com/drozdov.dop",
+      "icon": "instagram"
+    },
+    {
+      "name": "YouTube",
+      "handle": "drozdovdop",
+      "url": "https://www.youtube.com/drozdovdop",
+      "icon": "youtube"
+    },
+    {
+      "name": "Telegram",
+      "handle": "drozdows",
+      "url": "https://t.me/drozdows",
+      "icon": "telegram"
+    },
+    {
+      "name": "Facebook",
+      "handle": "sergey.drozdov.108",
+      "url": "https://www.facebook.com/sergey.drozdov.108",
+      "icon": "facebook"
+    },
+    {
+      "name": "Pinterest",
+      "handle": "drozdovdop",
+      "url": "https://ru.pinterest.com/drozdovdop/",
+      "icon": "pinterest"
+    },
+    {
+      "name": "VK",
+      "handle": "drozdows",
+      "url": "https://vk.ru/drozdows",
+      "icon": "vk"
+    }
+  ],
+  "contacts": [
+    {
+      "type": "email",
+      "label": "me@sdrozdov.com",
+      "value": "me@sdrozdov.com"
+    },
+    {
+      "type": "phone",
+      "label": "+7 (993) 255-00-35",
+      "value": "+79932550035"
+    }
+  ],
+  "footer": {
+    "copyrightName": "Sergey Drozdov",
+    "domain": "sdrozdov.com"
+  },
+  "appearance": {
+    "defaultTheme": "system",
+    "avatarShape": "squircle",
+    "accentDark": "#7fd896",
+    "accentLight": "#146c43",
+    "showPreloader": true
+  },
+  "seo": {
+    "title": "Sergey Drozdov — Photographer & Videographer",
+    "description": "Photographer & Videographer. Создаю контент, снимаю, пишу и записываю. Sergey Drozdov: проекты, соцсети и контакты."
+  }
+}
