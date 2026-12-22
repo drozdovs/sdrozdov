@@ -24,9 +24,15 @@
   },
   "projects": [
     {
+      "title": "Проекты",
+      "meta": "sergeydrozdov.com",
+      "url": "https://sergeydrozdov.com",
+      "icon": "camera"
+    },
+    {
       "title": "Lovvee",
       "meta": "lovvee.ru",
-      "url": "https://lovvee.ru/",
+      "url": "https://lovvee.ru",
       "icon": "heart"
     }
   ],
@@ -89,7 +95,7 @@
     "avatarShape": "squircle",
     "accentDark": "#7fd896",
     "accentLight": "#146c43",
-    "showPreloader": false
+    "showPreloader": true
   },
   "seo": {
     "title": "Sergey Drozdov — Photographer & Videographer",

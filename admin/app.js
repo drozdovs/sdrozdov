@@ -95,6 +95,8 @@
     unlocked: false,
     masterPassword: null,
     creds: null, // { mode, repo, branch, pat, totpSecret }
+    activeVault: null,
+    vaultSource: 'none', // 'remote' | 'local' | 'none'
     data: null,
     pendingAvatarDataUrl: null,
     pendingAvatarBase64: null,
@@ -206,6 +208,23 @@
     $('setupStrengthLabel').textContent = ev.label;
   });
 
+  $('genSetupPwBtn').addEventListener('click', function () {
+    var generated = C.generateStrongPassword(20);
+    $('setupPassword').type = 'text';
+    $('setupPassword').value = generated;
+    $('setupPasswordConfirm').value = generated;
+    $('setupPassword').dispatchEvent(new Event('input'));
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(generated).then(function () {
+        showToast('Сгенерирован и скопирован 20-символьный пароль — сохраните его в менеджере паролей!', 'ok');
+      }).catch(function () {
+        showToast('Сгенерирован 20-символьный пароль — обязательно сохраните его!', 'ok');
+      });
+    } else {
+      showToast('Сгенерирован 20-символьный пароль — обязательно сохраните его!', 'ok');
+    }
+  });
+
   $('setupEnableTotp').addEventListener('change', function () {
     $('setupTotpBlock').hidden = !$('setupEnableTotp').checked;
   });
@@ -246,6 +265,8 @@
           throw new Error('Неверный формат зашифрованного хранилища');
         }
         C.saveStoredVault(parsed);
+        session.activeVault = parsed;
+        session.vaultSource = 'local';
         showToast('Хранилище импортировано. Введите пароль и OTP.', 'ok');
         initLoginView();
         showView('login');
@@ -268,7 +289,14 @@
     var submitBtn = $('setupSubmitBtn');
 
     try {
-      if (pw.length < 10) throw new Error('Мастер-пароль должен быть не короче 10 символов.');
+      var pwEval = C.evaluatePassword(pw);
+      if (setupState.mode === 'github') {
+        if (!pwEval.cloudSafe) {
+          throw new Error('Для облачного vault.enc.json нужен надёжный мастер-пароль: от 14 символов и минимум 3 типа (заглавные, строчные, цифры, спецсимволы). Можно нажать «Сгенерировать 20 симв.».');
+        }
+      } else if (pw.length < 10) {
+        throw new Error('Мастер-пароль должен быть не короче 10 символов.');
+      }
       if (pw !== pw2) throw new Error('Пароли не совпадают.');
 
       var repo = '';
@@ -310,16 +338,39 @@
 
       var vault = await C.encryptVault(creds, pw);
       C.saveStoredVault(vault);
+      session.activeVault = vault;
+      session.vaultSource = 'local';
+
+      if (setupState.mode === 'github') {
+        submitBtn.textContent = 'Публикация vault.enc.json…';
+        var vaultJson = JSON.stringify(vault, null, 2) + '\n';
+        await C.githubPutFile(
+          repo,
+          branch,
+          pat,
+          'admin/vault.enc.json',
+          C.utf8ToBase64(vaultJson),
+          'Publish encrypted admin vault (AES-256-GCM + PBKDF2 600k)'
+        );
+        session.vaultSource = 'remote';
+      }
+
       C.resetAuthFailures();
 
       // Очистить чувствительные поля формы
+      $('setupPassword').type = 'password';
       $('setupPassword').value = '';
       $('setupPasswordConfirm').value = '';
       $('setupPat').value = '';
       $('setupOtpCode').value = '';
 
       await enterWorkspace(creds, pw);
-      showToast('Защищённое хранилище создано', 'ok');
+      showToast(
+        setupState.mode === 'github'
+          ? 'Хранилище зашифровано и опубликовано в admin/vault.enc.json — вход работает с любого устройства!'
+          : 'Локальное зашифрованное хранилище создано',
+        'ok'
+      );
     } catch (err) {
       errEl.textContent = err.message || 'Ошибка настройки';
       errEl.hidden = false;
@@ -356,12 +407,16 @@
   }
 
   function initLoginView() {
-    var vault = C.loadStoredVault();
+    var vault = session.activeVault || C.loadStoredVault();
+    session.activeVault = vault;
     var hasTotp = vault ? vault.hasTotp !== false : true;
+    var isRemote = session.vaultSource === 'remote';
     $('loginOtpField').hidden = !hasTotp;
+    $('resetVaultFromLoginBtn').hidden = isRemote;
+    $('remoteVaultNote').hidden = !isRemote;
     $('loginSubDesc').textContent = hasTotp
       ? 'Введите мастер-пароль и 6-значный код из приложения-аутентификатора.'
-      : 'Введите мастер-пароль для расшифровки локального хранилища.';
+      : 'Введите мастер-пароль для расшифровки хранилища.';
     startLockoutTicker();
   }
 
@@ -374,7 +429,7 @@
     var btn = $('loginSubmitBtn');
     var pw = $('loginPassword').value;
     var otp = $('loginOtp').value.trim();
-    var vault = C.loadStoredVault();
+    var vault = session.activeVault || C.loadStoredVault();
 
     if (!vault) {
       showView('setup');
@@ -476,6 +531,13 @@
     $('connStatusDot').className = 'status-dot' + (isGh ? '' : ' status-dot--warn');
     $('publishBtn').textContent = isGh ? 'Опубликовать в GitHub' : 'Скачать data.json';
     $('secTotpStatus').textContent = creds.totpSecret ? 'Включено (TOTP 6 цифр)' : 'Отключено';
+    $('secCloudVaultStatus').textContent = session.vaultSource === 'remote'
+      ? 'Активно (vault.enc.json)'
+      : (isGh ? 'Не опубликовано' : 'Только локально');
+    $('syncVaultToGithubBtn').disabled = !isGh;
+    $('syncVaultToGithubBtn').textContent = session.vaultSource === 'remote'
+      ? 'Обновить vault.enc.json в GitHub'
+      : 'Опубликовать vault.enc.json в GitHub';
     $('secRepo').value = creds.repo || '';
     $('secBranch').value = creds.branch || 'main';
     $('secPat').value = '';
@@ -1154,6 +1216,61 @@
     lockSession('Панель заблокирована');
   });
 
+  async function syncVaultToGithubIfEligible(vaultObj) {
+    var creds = session.creds;
+    if (!creds || creds.mode !== 'github' || !creds.repo || !creds.pat) return false;
+    var vaultJson = JSON.stringify(vaultObj, null, 2) + '\n';
+    await C.githubPutFile(
+      creds.repo,
+      creds.branch,
+      creds.pat,
+      'admin/vault.enc.json',
+      C.utf8ToBase64(vaultJson),
+      'Update encrypted admin vault (AES-256-GCM + PBKDF2 600k)'
+    );
+    session.activeVault = vaultObj;
+    session.vaultSource = 'remote';
+    updateConnectionUI();
+    return true;
+  }
+
+  $('syncVaultToGithubBtn').addEventListener('click', async function () {
+    var btn = $('syncVaultToGithubBtn');
+    var pwEval = C.evaluatePassword(session.masterPassword);
+    if (!pwEval.cloudSafe) {
+      showToast('Сначала задайте мастер-пароль от 14 символов (3 типа символов) ниже в блоке «Смена мастер-пароля»', 'err');
+      return;
+    }
+    btn.disabled = true;
+    var prev = btn.textContent;
+    btn.textContent = 'Публикация…';
+    try {
+      var vault = await C.encryptVault(session.creds, session.masterPassword);
+      C.saveStoredVault(vault);
+      await syncVaultToGithubIfEligible(vault);
+      showToast('admin/vault.enc.json опубликован! Через ~30–60 сек вход заработает в инкогнито и на любом устройстве.', 'ok');
+    } catch (err) {
+      showToast(err.message || 'Не удалось опубликовать vault.enc.json', 'err');
+    } finally {
+      btn.disabled = false;
+      updateConnectionUI();
+    }
+  });
+
+  $('genNewPwBtn').addEventListener('click', function () {
+    var generated = C.generateStrongPassword(20);
+    $('secNewPw').type = 'text';
+    $('secNewPw').value = generated;
+    $('secNewPw2').value = generated;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(generated).then(function () {
+        showToast('Сгенерирован и скопирован 20-символьный пароль — сохраните его!', 'ok');
+      }).catch(function () {
+        showToast('Сгенерирован 20-символьный пароль — сохраните его!', 'ok');
+      });
+    }
+  });
+
   $('saveGithubCfgBtn').addEventListener('click', async function () {
     var btn = $('saveGithubCfgBtn');
     var repo = $('secRepo').value.trim();
@@ -1176,8 +1293,20 @@
 
       var vault = await C.encryptVault(session.creds, session.masterPassword);
       C.saveStoredVault(vault);
+      session.activeVault = vault;
+
+      var cloudUpdated = false;
+      if (C.evaluatePassword(session.masterPassword).cloudSafe) {
+        await syncVaultToGithubIfEligible(vault);
+        cloudUpdated = true;
+      }
       updateConnectionUI();
-      showToast('Подключение к GitHub проверено и зашифровано', 'ok');
+      showToast(
+        cloudUpdated
+          ? 'Подключение проверено, admin/vault.enc.json обновлён в GitHub'
+          : 'Подключение сохранено локально. Задайте пароль от 14 символов, чтобы опубликовать vault.enc.json.',
+        'ok'
+      );
     } catch (err) {
       showToast(err.message || 'Ошибка подключения к GitHub', 'err');
     } finally {
@@ -1203,8 +1332,14 @@
   });
 
   $('changePwBtn').addEventListener('click', async function () {
+    var btn = $('changePwBtn');
     var pw1 = $('secNewPw').value;
     var pw2 = $('secNewPw2').value;
+    var isGh = session.creds && session.creds.mode === 'github' && Boolean(session.creds.repo && session.creds.pat);
+    if (isGh && !C.evaluatePassword(pw1).cloudSafe) {
+      showToast('Для облачного vault.enc.json нужен пароль от 14 символов и 3 типа символов (A-z, 0-9, !@#)', 'err');
+      return;
+    }
     if (pw1.length < 10) {
       showToast('Новый пароль должен содержать минимум 10 символов', 'err');
       return;
@@ -1213,15 +1348,34 @@
       showToast('Пароли не совпадают', 'err');
       return;
     }
+    btn.disabled = true;
+    btn.textContent = 'Перешифровка…';
     try {
       var vault = await C.encryptVault(session.creds, pw1);
       C.saveStoredVault(vault);
       session.masterPassword = pw1;
+      session.activeVault = vault;
+
+      var synced = false;
+      if (isGh) {
+        await syncVaultToGithubIfEligible(vault);
+        synced = true;
+      }
+
+      $('secNewPw').type = 'password';
       $('secNewPw').value = '';
       $('secNewPw2').value = '';
-      showToast('Мастер-пароль обновлён, хранилище перешифровано', 'ok');
+      showToast(
+        synced
+          ? 'Пароль обновлён (PBKDF2 600k) и синхронизирован в admin/vault.enc.json'
+          : 'Мастер-пароль обновлён, локальное хранилище перешифровано',
+        'ok'
+      );
     } catch (err) {
       showToast(err.message || 'Не удалось сменить пароль', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Перешифровать и синхронизировать';
     }
   });
 
@@ -1259,37 +1413,62 @@
   });
 
   $('exportVaultBtn').addEventListener('click', function () {
-    var vault = C.loadStoredVault();
+    var vault = session.activeVault || C.loadStoredVault();
     if (!vault) {
       showToast('Хранилище не найдено', 'err');
       return;
     }
-    triggerFileDownload('sdrozdov-admin-vault.encrypted.json', JSON.stringify(vault, null, 2) + '\n');
+    triggerFileDownload('vault.enc.json', JSON.stringify(vault, null, 2) + '\n');
     showToast('Зашифрованное хранилище скачано', 'ok');
   });
 
   $('wipeVaultBtn').addEventListener('click', function () {
-    if (!window.confirm('Удалить зашифрованное хранилище из этого браузера?')) return;
+    if (!window.confirm('Удалить локальное хранилище из этого браузера?')) return;
     C.clearStoredVault();
     session.unlocked = false;
     session.masterPassword = null;
     session.creds = null;
-    refreshSetupTotp();
-    setSetupMode('github');
-    showView('setup');
-    showToast('Локальное хранилище удалено');
-  });
-
-  // ---------- BOOTSTRAP ----------
-  (function boot() {
-    var existing = C.loadStoredVault();
-    if (existing) {
+    if (session.vaultSource === 'remote' && session.activeVault) {
       initLoginView();
       showView('login');
+      showToast('Локальный кэш очищен. Активно облачное хранилище vault.enc.json.');
     } else {
+      session.activeVault = null;
+      session.vaultSource = 'none';
       refreshSetupTotp();
       setSetupMode('github');
       showView('setup');
+      showToast('Локальное хранилище удалено');
     }
+  });
+
+  // ---------- BOOTSTRAP ----------
+  (async function boot() {
+    // 1. Сначала проверяем облачный admin/vault.enc.json (работает в инкогнито и на любом устройстве)
+    var remote = await C.fetchRemoteVault();
+    if (remote) {
+      session.activeVault = remote;
+      session.vaultSource = 'remote';
+      initLoginView();
+      showView('login');
+      return;
+    }
+
+    // 2. Если облачного файла ещё нет — проверяем локальный браузер
+    var existing = C.loadStoredVault();
+    if (existing) {
+      session.activeVault = existing;
+      session.vaultSource = 'local';
+      initLoginView();
+      showView('login');
+      return;
+    }
+
+    // 3. Первичная настройка
+    session.activeVault = null;
+    session.vaultSource = 'none';
+    refreshSetupTotp();
+    setSetupMode('github');
+    showView('setup');
   })();
 })();

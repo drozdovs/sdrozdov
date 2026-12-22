@@ -6,7 +6,7 @@
   'use strict';
 
   var BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  var PBKDF2_ITERATIONS = 310000;
+  var PBKDF2_ITERATIONS = 600000;
   var LOCKOUT_KEY = 'sd_admin_lockout_v1';
   var VAULT_KEY = 'sd_admin_vault_v1';
   var usedOtpTokens = new Set();
@@ -308,18 +308,66 @@
   // ---------- Password Strength Estimator ----------
   function evaluatePassword(pw) {
     var s = String(pw || '');
-    var score = 0;
-    if (s.length >= 12) score += 2;
-    else if (s.length >= 10) score += 1;
-    if (s.length >= 16) score += 1;
-    if (/[a-zа-я]/.test(s) && /[A-ZА-Я]/.test(s)) score += 1;
-    if (/\d/.test(s)) score += 1;
-    if (/[^a-zA-Zа-яА-Я0-9\s]/.test(s)) score += 1;
+    var classes = 0;
+    if (/[a-zа-я]/.test(s)) classes++;
+    if (/[A-ZА-Я]/.test(s)) classes++;
+    if (/\d/.test(s)) classes++;
+    if (/[^a-zA-Zа-яА-Я0-9\s]/.test(s)) classes++;
 
-    if (s.length < 10) return { level: 'weak', label: 'Минимум 10 символов (лучше 12+)', pct: 20 };
-    if (score <= 3) return { level: 'fair', label: 'Средний — добавьте цифры или символы', pct: 55 };
-    if (score <= 4) return { level: 'good', label: 'Хороший пароль', pct: 80 };
-    return { level: 'strong', label: 'Надёжный пароль', pct: 100 };
+    var cloudSafe = s.length >= 14 && classes >= 3;
+    if (s.length < 10) return { level: 'weak', label: 'Слишком короткий (для GitHub-синхронизации нужно 14+ символов)', pct: 18, cloudSafe: false };
+    if (s.length < 14 || classes < 3) return { level: 'fair', label: 'Для облачного vault.enc.json нужно 14+ символов и 3 типа (A-z, 0-9, !@#)', pct: 55, cloudSafe: false };
+    if (s.length < 18) return { level: 'good', label: 'Надёжный пароль (подходит для облачного vault.enc.json)', pct: 85, cloudSafe: cloudSafe };
+    return { level: 'strong', label: 'Отличный пароль (высокая стойкость к оффлайн-подбору)', pct: 100, cloudSafe: cloudSafe };
+  }
+
+  function generateStrongPassword(length) {
+    var len = length || 20;
+    var sets = [
+      'abcdefghijkmnopqrstuvwxyz',
+      'ABCDEFGHJKLMNPQRSTUVWXYZ',
+      '23456789',
+      '!@#$%&*-_=+'
+    ];
+    var all = sets.join('');
+    var chars = [];
+    // Гарантируем минимум по 1 символу из каждого класса
+    for (var s = 0; s < sets.length; s++) {
+      chars.push(sets[s][randomInt(sets[s].length)]);
+    }
+    while (chars.length < len) {
+      chars.push(all[randomInt(all.length)]);
+    }
+    // Fisher-Yates shuffle на crypto.getRandomValues
+    for (var i = chars.length - 1; i > 0; i--) {
+      var j = randomInt(i + 1);
+      var tmp = chars[i];
+      chars[i] = chars[j];
+      chars[j] = tmp;
+    }
+    return chars.join('');
+  }
+
+  function randomInt(max) {
+    var buf = new Uint32Array(1);
+    var limit = Math.floor(0x100000000 / max) * max;
+    do {
+      crypto.getRandomValues(buf);
+    } while (buf[0] >= limit);
+    return buf[0] % max;
+  }
+
+  async function fetchRemoteVault() {
+    if (window.location.protocol === 'file:') return null;
+    try {
+      var res = await fetch('./vault.enc.json', { cache: 'no-cache' });
+      if (!res.ok) return null;
+      var parsed = await res.json();
+      if (parsed && parsed.v === 1 && parsed.salt && parsed.iv && parsed.ct) {
+        return parsed;
+      }
+    } catch (e) {}
+    return null;
   }
 
   // ---------- Strict Input & Schema Sanitizer (Anti-XSS / Prototype Pollution) ----------
@@ -475,7 +523,7 @@
   }
 
   // ---------- GitHub REST API Client (Strict Repo & File Path Allowlist) ----------
-  var ALLOWED_REPO_FILES = new Set(['data.json', 'avatar.jpg']);
+  var ALLOWED_REPO_FILES = new Set(['data.json', 'avatar.jpg', 'admin/vault.enc.json']);
 
   function validateRepoSlug(repo) {
     var s = String(repo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
@@ -602,6 +650,8 @@
     resetAuthFailures: resetAuthFailures,
     getRemainingLockoutSec: getRemainingLockoutSec,
     evaluatePassword: evaluatePassword,
+    generateStrongPassword: generateStrongPassword,
+    fetchRemoteVault: fetchRemoteVault,
     cleanText: cleanText,
     sanitizeHttpUrl: sanitizeHttpUrl,
     sanitizeHex: sanitizeHex,
