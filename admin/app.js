@@ -420,6 +420,17 @@
     startLockoutTicker();
   }
 
+  // Автоочистка пробелов и дефисов при вставке OTP-кода (например "123 456" -> "123456")
+  function bindOtpSanitizer(el) {
+    if (!el) return;
+    el.addEventListener('input', function () {
+      var clean = el.value.replace(/\D/g, '').slice(0, 6);
+      if (el.value !== clean) el.value = clean;
+    });
+  }
+  bindOtpSanitizer($('setupOtpCode'));
+  bindOtpSanitizer($('loginOtp'));
+
   $('loginForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     if (updateLockoutUI()) return;
@@ -428,7 +439,7 @@
     errEl.hidden = true;
     var btn = $('loginSubmitBtn');
     var pw = $('loginPassword').value;
-    var otp = $('loginOtp').value.trim();
+    var otp = $('loginOtp').value.replace(/\D/g, '');
     var vault = session.activeVault || C.loadStoredVault();
 
     if (!vault) {
@@ -444,13 +455,19 @@
       try {
         creds = await C.decryptVault(vault, pw);
       } catch (decErr) {
-        throw new Error('Неверный мастер-пароль или OTP-код.');
+        throw new Error('Неверный мастер-пароль. Проверьте раскладку клавиатуры, регистр и отсутствие лишних пробелов.');
       }
 
       if (creds.totpSecret) {
-        var validOtp = await C.verifyTotp(creds.totpSecret, otp);
-        if (!validOtp) {
-          throw new Error('Неверный мастер-пароль или OTP-код.');
+        if (!/^\d{6}$/.test(otp)) {
+          throw new Error('Введите ровно 6 цифр из приложения-аутентификатора.');
+        }
+        var otpRes = await C.verifyTotp(creds.totpSecret, otp, { detailed: true });
+        if (!otpRes.ok) {
+          if (otpRes.reason === 'replay') {
+            throw new Error('Этот OTP-код уже использовался — дождитесь нового кода (обновляется каждые 30 сек).');
+          }
+          throw new Error('Неверный 6-значный OTP-код. Проверьте, что выбран нужный ключ в аутентификаторе и синхронизировано время на телефоне.');
         }
       }
 
@@ -1444,8 +1461,25 @@
 
   // ---------- BOOTSTRAP ----------
   (async function boot() {
-    // 1. Сначала проверяем облачный admin/vault.enc.json (работает в инкогнито и на любом устройстве)
     var remote = await C.fetchRemoteVault();
+    var local = C.loadStoredVault();
+
+    // Если есть оба хранилища — берём более свежее (например, пока GitHub Pages пересобирается после смены пароля)
+    if (remote && local) {
+      var rTime = Date.parse(remote.updatedAt || '') || 0;
+      var lTime = Date.parse(local.updatedAt || '') || 0;
+      if (lTime > rTime) {
+        session.activeVault = local;
+        session.vaultSource = 'local';
+      } else {
+        session.activeVault = remote;
+        session.vaultSource = 'remote';
+      }
+      initLoginView();
+      showView('login');
+      return;
+    }
+
     if (remote) {
       session.activeVault = remote;
       session.vaultSource = 'remote';
@@ -1454,17 +1488,15 @@
       return;
     }
 
-    // 2. Если облачного файла ещё нет — проверяем локальный браузер
-    var existing = C.loadStoredVault();
-    if (existing) {
-      session.activeVault = existing;
+    if (local) {
+      session.activeVault = local;
       session.vaultSource = 'local';
       initLoginView();
       showView('login');
       return;
     }
 
-    // 3. Первичная настройка
+    // Первичная настройка
     session.activeVault = null;
     session.vaultSource = 'none';
     refreshSetupTotp();

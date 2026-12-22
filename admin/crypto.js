@@ -149,11 +149,11 @@
 
   async function verifyTotp(secretBase32, inputCode, options) {
     options = options || {};
-    var code = String(inputCode || '').replace(/\s+/g, '');
+    var code = String(inputCode || '').replace(/\D/g, '');
     if (!/^\d{6}$/.test(code)) return false;
     var nowSec = typeof options.timestampSec === 'number' ? options.timestampSec : Math.floor(Date.now() / 1000);
     var step = Math.floor(nowSec / 30);
-    var drift = typeof options.window === 'number' ? options.window : 1;
+    var drift = typeof options.window === 'number' ? options.window : 2;
 
     for (var d = -drift; d <= drift; d++) {
       var candidateCounter = step + d;
@@ -162,6 +162,7 @@
       if (constantTimeEqual(expected, code)) {
         var replayKey = candidateCounter + ':' + code;
         if (!options.allowReplay && usedOtpTokens.has(replayKey)) {
+          if (options.detailed) return { ok: false, reason: 'replay' };
           return false;
         }
         if (!options.allowReplay) {
@@ -171,9 +172,11 @@
             usedOtpTokens.add(replayKey);
           }
         }
+        if (options.detailed) return { ok: true };
         return true;
       }
     }
+    if (options.detailed) return { ok: false, reason: 'mismatch' };
     return false;
   }
 
@@ -360,7 +363,7 @@
   async function fetchRemoteVault() {
     if (window.location.protocol === 'file:') return null;
     try {
-      var res = await fetch('./vault.enc.json', { cache: 'no-cache' });
+      var res = await fetch('./vault.enc.json?t=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) return null;
       var parsed = await res.json();
       if (parsed && parsed.v === 1 && parsed.salt && parsed.iv && parsed.ct) {
