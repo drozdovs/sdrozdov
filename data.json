@@ -89,7 +89,7 @@
     "avatarShape": "squircle",
     "accentDark": "#7fd896",
     "accentLight": "#146c43",
-    "showPreloader": true
+    "showPreloader": false
   },
   "seo": {
     "title": "Sergey Drozdov — Photographer & Videographer",
