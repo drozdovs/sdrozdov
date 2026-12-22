@@ -1,15 +1,12 @@
 /* ==========================================================================
-   sdrozdov.com Admin — Cryptography, RFC 6238 TOTP, Sanitizer & GitHub API
-   Zero external dependencies. Uses native Web Crypto API (crypto.subtle).
+   sdrozdov.com Admin — Security Sanitizer & GitHub REST API Client
+   Zero external dependencies. Token stays strictly in RAM (never persisted).
    ========================================================================== */
 (function (global) {
   'use strict';
 
-  var BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  var PBKDF2_ITERATIONS = 600000;
-  var LOCKOUT_KEY = 'sd_admin_lockout_v1';
-  var VAULT_KEY = 'sd_admin_vault_v1';
-  var usedOtpTokens = new Set();
+  var LOCKOUT_KEY = 'sd_admin_lockout_v2';
+  var REPO_HINT_KEY = 'sd_admin_repo_hint_v1';
 
   var ALLOWED_ICONS = new Set([
     'camera', 'heart', 'globe', 'film', 'sparkles', 'folder', 'briefcase', 'play',
@@ -17,7 +14,9 @@
     'x', 'tiktok', 'linkedin', 'github', 'vimeo', 'behance', 'mail', 'phone', 'link'
   ]);
 
-  // ---------- Byte & Encoding Helpers ----------
+  var ALLOWED_REPO_FILES = new Set(['data.json', 'avatar.jpg']);
+
+  // ---------- Byte & Base64 Helpers ----------
   function bytesToBase64(bytes) {
     var bin = '';
     var chunk = 0x8000;
@@ -44,240 +43,37 @@
     return new TextDecoder().decode(base64ToBytes(b64));
   }
 
-  function bytesToBase32(bytes) {
-    var bits = 0;
-    var value = 0;
-    var output = '';
-    for (var i = 0; i < bytes.length; i++) {
-      value = (value << 8) | bytes[i];
-      bits += 8;
-      while (bits >= 5) {
-        output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
-        bits -= 5;
-      }
-    }
-    if (bits > 0) {
-      output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
-    }
-    return output;
-  }
-
-  function base32ToBytes(str) {
-    var cleaned = String(str || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
-    var bits = 0;
-    var value = 0;
-    var out = [];
-    for (var i = 0; i < cleaned.length; i++) {
-      var idx = BASE32_ALPHABET.indexOf(cleaned[i]);
-      if (idx === -1) continue;
-      value = (value << 5) | idx;
-      bits += 5;
-      if (bits >= 8) {
-        out.push((value >>> (bits - 8)) & 255);
-        bits -= 8;
-      }
-    }
-    return new Uint8Array(out);
-  }
-
-  function constantTimeEqual(a, b) {
-    var sa = String(a);
-    var sb = String(b);
-    if (sa.length !== sb.length) return false;
-    var diff = 0;
-    for (var i = 0; i < sa.length; i++) {
-      diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
-    }
-    return diff === 0;
-  }
-
-  // ---------- RFC 6238 TOTP (HMAC-SHA1, 6 digits, 30s) ----------
-  function generateTotpSecret() {
-    var bytes = new Uint8Array(20); // 160-bit secret
-    crypto.getRandomValues(bytes);
-    return bytesToBase32(bytes);
-  }
-
-  function formatSecretGrouped(secret) {
-    return String(secret || '').replace(/[^A-Z2-7]/gi, '').toUpperCase().replace(/(.{4})/g, '$1 ').trim();
-  }
-
-  function buildOtpAuthUri(secret, account, issuer) {
-    var iss = issuer || 'sdrozdov.com';
-    var acc = account || 'admin';
-    var label = encodeURIComponent(iss) + ':' + encodeURIComponent(acc);
-    return 'otpauth://totp/' + label +
-      '?secret=' + encodeURIComponent(secret) +
-      '&issuer=' + encodeURIComponent(iss) +
-      '&algorithm=SHA1&digits=6&period=30';
-  }
-
-  async function computeTotp(secretBase32, counter) {
-    var keyBytes = base32ToBytes(secretBase32);
-    if (keyBytes.length < 10) {
-      throw new Error('Invalid TOTP secret');
-    }
-    var msg = new Uint8Array(8);
-    var high = Math.floor(counter / 0x100000000);
-    var low = counter >>> 0;
-    msg[0] = (high >>> 24) & 0xff;
-    msg[1] = (high >>> 16) & 0xff;
-    msg[2] = (high >>> 8) & 0xff;
-    msg[3] = high & 0xff;
-    msg[4] = (low >>> 24) & 0xff;
-    msg[5] = (low >>> 16) & 0xff;
-    msg[6] = (low >>> 8) & 0xff;
-    msg[7] = low & 0xff;
-
-    var key = await crypto.subtle.importKey(
-      'raw',
-      keyBytes,
-      { name: 'HMAC', hash: 'SHA-1' },
-      false,
-      ['sign']
-    );
-    var sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg));
-    var offset = sig[sig.length - 1] & 0x0f;
-    var binary =
-      ((sig[offset] & 0x7f) << 24) |
-      ((sig[offset + 1] & 0xff) << 16) |
-      ((sig[offset + 2] & 0xff) << 8) |
-      (sig[offset + 3] & 0xff);
-    var otp = binary % 1000000;
-    return String(otp).padStart(6, '0');
-  }
-
-  async function verifyTotp(secretBase32, inputCode, options) {
-    options = options || {};
-    var code = String(inputCode || '').replace(/\D/g, '');
-    if (!/^\d{6}$/.test(code)) return false;
-    var nowSec = typeof options.timestampSec === 'number' ? options.timestampSec : Math.floor(Date.now() / 1000);
-    var step = Math.floor(nowSec / 30);
-    var drift = typeof options.window === 'number' ? options.window : 2;
-
-    for (var d = -drift; d <= drift; d++) {
-      var candidateCounter = step + d;
-      if (candidateCounter < 0) continue;
-      var expected = await computeTotp(secretBase32, candidateCounter);
-      if (constantTimeEqual(expected, code)) {
-        var replayKey = candidateCounter + ':' + code;
-        if (!options.allowReplay && usedOtpTokens.has(replayKey)) {
-          if (options.detailed) return { ok: false, reason: 'replay' };
-          return false;
-        }
-        if (!options.allowReplay) {
-          usedOtpTokens.add(replayKey);
-          if (usedOtpTokens.size > 30) {
-            usedOtpTokens.clear();
-            usedOtpTokens.add(replayKey);
-          }
-        }
-        if (options.detailed) return { ok: true };
-        return true;
-      }
-    }
-    if (options.detailed) return { ok: false, reason: 'mismatch' };
-    return false;
-  }
-
-  // ---------- PBKDF2-SHA256 + AES-256-GCM Vault ----------
-  async function deriveAesKey(password, saltBytes, iterations) {
-    var baseKey = await crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(password),
-      'PBKDF2',
-      false,
-      ['deriveKey']
-    );
-    return crypto.subtle.deriveKey(
-      {
-        name: 'PBKDF2',
-        salt: saltBytes,
-        iterations: iterations,
-        hash: 'SHA-256'
-      },
-      baseKey,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
-    );
-  }
-
-  async function encryptVault(payload, masterPassword) {
-    if (typeof masterPassword !== 'string' || masterPassword.length < 10) {
-      throw new Error('Мастер-пароль должен содержать минимум 10 символов.');
-    }
-    var salt = new Uint8Array(16);
-    var iv = new Uint8Array(12);
-    crypto.getRandomValues(salt);
-    crypto.getRandomValues(iv);
-
-    var key = await deriveAesKey(masterPassword, salt, PBKDF2_ITERATIONS);
-    var encoded = new TextEncoder().encode(JSON.stringify(payload));
-    var cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, encoded);
-
-    return {
-      v: 1,
-      kdf: 'PBKDF2-SHA256',
-      iter: PBKDF2_ITERATIONS,
-      salt: bytesToBase64(salt),
-      iv: bytesToBase64(iv),
-      ct: bytesToBase64(new Uint8Array(cipherBuf)),
-      hasTotp: Boolean(payload && payload.totpSecret),
-      mode: payload && payload.mode === 'github' ? 'github' : 'local',
-      updatedAt: new Date().toISOString()
-    };
-  }
-
-  async function decryptVault(vault, masterPassword) {
-    if (!vault || vault.v !== 1 || !vault.salt || !vault.iv || !vault.ct) {
-      throw new Error('Повреждённый формат хранилища.');
-    }
-    var iter = Number(vault.iter);
-    if (!Number.isFinite(iter) || iter < 100000 || iter > 2000000) {
-      throw new Error('Недопустимые параметры шифрования.');
-    }
-    var salt = base64ToBytes(vault.salt);
-    var iv = base64ToBytes(vault.iv);
-    var ct = base64ToBytes(vault.ct);
-
-    var key = await deriveAesKey(masterPassword, salt, iter);
-    var plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
-    var plainStr = new TextDecoder().decode(plainBuf);
-    return JSON.parse(plainStr);
-  }
-
-  function loadStoredVault() {
+  // ---------- Non-sensitive Repo Hint (owner/repo + branch only, NEVER PAT) ----------
+  function loadRepoHint() {
     try {
-      var raw = localStorage.getItem(VAULT_KEY);
-      if (!raw) return null;
+      // Очищаем устаревшие ключи старой версии, если они остались в браузере
+      localStorage.removeItem('sd_admin_vault_v1');
+      localStorage.removeItem('sd_admin_lockout_v1');
+      var raw = localStorage.getItem(REPO_HINT_KEY);
+      if (!raw) return { repo: '', branch: 'main' };
       var parsed = JSON.parse(raw);
-      if (parsed && parsed.v === 1 && parsed.salt && parsed.iv && parsed.ct) {
-        return parsed;
-      }
+      return {
+        repo: typeof parsed.repo === 'string' ? parsed.repo : '',
+        branch: typeof parsed.branch === 'string' && parsed.branch ? parsed.branch : 'main'
+      };
+    } catch (e) {
+      return { repo: '', branch: 'main' };
+    }
+  }
+
+  function saveRepoHint(repo, branch) {
+    try {
+      localStorage.setItem(REPO_HINT_KEY, JSON.stringify({ repo: repo, branch: branch }));
     } catch (e) {}
-    return null;
   }
 
-  function saveStoredVault(vault) {
-    localStorage.setItem(VAULT_KEY, JSON.stringify(vault));
-  }
-
-  function clearStoredVault() {
-    localStorage.removeItem(VAULT_KEY);
-    localStorage.removeItem(LOCKOUT_KEY);
-  }
-
-  // ---------- Brute-Force Rate Limiter ----------
+  // ---------- Rate Limiter on Failed Login Attempts ----------
   function getLockoutState() {
     try {
       var raw = localStorage.getItem(LOCKOUT_KEY);
       if (!raw) return { fails: 0, until: 0 };
       var s = JSON.parse(raw);
-      return {
-        fails: Number(s.fails) || 0,
-        until: Number(s.until) || 0
-      };
+      return { fails: Number(s.fails) || 0, until: Number(s.until) || 0 };
     } catch (e) {
       return { fails: 0, until: 0 };
     }
@@ -287,13 +83,10 @@
     var st = getLockoutState();
     st.fails += 1;
     var delaySec = 0;
-    if (st.fails === 3) delaySec = 15;
-    else if (st.fails === 4) delaySec = 30;
-    else if (st.fails === 5) delaySec = 60;
-    else if (st.fails >= 6) delaySec = 180;
-    if (delaySec > 0) {
-      st.until = Date.now() + delaySec * 1000;
-    }
+    if (st.fails === 4) delaySec = 10;
+    else if (st.fails === 5) delaySec = 25;
+    else if (st.fails >= 6) delaySec = 60;
+    if (delaySec > 0) st.until = Date.now() + delaySec * 1000;
     try { localStorage.setItem(LOCKOUT_KEY, JSON.stringify(st)); } catch (e) {}
     return st;
   }
@@ -306,71 +99,6 @@
     var st = getLockoutState();
     var rem = Math.ceil((st.until - Date.now()) / 1000);
     return rem > 0 ? rem : 0;
-  }
-
-  // ---------- Password Strength Estimator ----------
-  function evaluatePassword(pw) {
-    var s = String(pw || '');
-    var classes = 0;
-    if (/[a-zа-я]/.test(s)) classes++;
-    if (/[A-ZА-Я]/.test(s)) classes++;
-    if (/\d/.test(s)) classes++;
-    if (/[^a-zA-Zа-яА-Я0-9\s]/.test(s)) classes++;
-
-    var cloudSafe = s.length >= 14 && classes >= 3;
-    if (s.length < 10) return { level: 'weak', label: 'Слишком короткий (для GitHub-синхронизации нужно 14+ символов)', pct: 18, cloudSafe: false };
-    if (s.length < 14 || classes < 3) return { level: 'fair', label: 'Для облачного vault.enc.json нужно 14+ символов и 3 типа (A-z, 0-9, !@#)', pct: 55, cloudSafe: false };
-    if (s.length < 18) return { level: 'good', label: 'Надёжный пароль (подходит для облачного vault.enc.json)', pct: 85, cloudSafe: cloudSafe };
-    return { level: 'strong', label: 'Отличный пароль (высокая стойкость к оффлайн-подбору)', pct: 100, cloudSafe: cloudSafe };
-  }
-
-  function generateStrongPassword(length) {
-    var len = length || 20;
-    var sets = [
-      'abcdefghijkmnopqrstuvwxyz',
-      'ABCDEFGHJKLMNPQRSTUVWXYZ',
-      '23456789',
-      '!@#$%&*-_=+'
-    ];
-    var all = sets.join('');
-    var chars = [];
-    // Гарантируем минимум по 1 символу из каждого класса
-    for (var s = 0; s < sets.length; s++) {
-      chars.push(sets[s][randomInt(sets[s].length)]);
-    }
-    while (chars.length < len) {
-      chars.push(all[randomInt(all.length)]);
-    }
-    // Fisher-Yates shuffle на crypto.getRandomValues
-    for (var i = chars.length - 1; i > 0; i--) {
-      var j = randomInt(i + 1);
-      var tmp = chars[i];
-      chars[i] = chars[j];
-      chars[j] = tmp;
-    }
-    return chars.join('');
-  }
-
-  function randomInt(max) {
-    var buf = new Uint32Array(1);
-    var limit = Math.floor(0x100000000 / max) * max;
-    do {
-      crypto.getRandomValues(buf);
-    } while (buf[0] >= limit);
-    return buf[0] % max;
-  }
-
-  async function fetchRemoteVault() {
-    if (window.location.protocol === 'file:') return null;
-    try {
-      var res = await fetch('./vault.enc.json?t=' + Date.now(), { cache: 'no-store' });
-      if (!res.ok) return null;
-      var parsed = await res.json();
-      if (parsed && parsed.v === 1 && parsed.salt && parsed.iv && parsed.ct) {
-        return parsed;
-      }
-    } catch (e) {}
-    return null;
   }
 
   // ---------- Strict Input & Schema Sanitizer (Anti-XSS / Prototype Pollution) ----------
@@ -525,13 +253,11 @@
     };
   }
 
-  // ---------- GitHub REST API Client (Strict Repo & File Path Allowlist) ----------
-  var ALLOWED_REPO_FILES = new Set(['data.json', 'avatar.jpg', 'admin/vault.enc.json']);
-
+  // ---------- GitHub REST API Client (Strict Repo, Branch, Write-Permission & File Allowlist) ----------
   function validateRepoSlug(repo) {
     var s = String(repo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(s)) {
-      throw new Error('Некорректное имя репозитория. Укажите в формате owner/repo.');
+      throw new Error('Укажите репозиторий в формате owner/repo.');
     }
     return s;
   }
@@ -560,18 +286,42 @@
     };
   }
 
-  async function githubTestConnection(repo, branch, pat) {
+  async function githubVerifyWriteAccess(repo, branch, pat) {
     var slug = validateRepoSlug(repo);
     var br = validateBranch(branch);
-    var res = await fetch('https://api.github.com/repos/' + slug + '/branches/' + encodeURIComponent(br), {
+    var token = String(pat || '').trim();
+    if (!token || token.length < 10) {
+      throw new Error('Введите GitHub Fine-Grained Token (PAT).');
+    }
+
+    // 1. Проверяем сам репозиторий и реальное право записи (push === true)
+    var repoRes = await fetch('https://api.github.com/repos/' + slug, {
       method: 'GET',
-      headers: ghHeaders(pat),
+      headers: ghHeaders(token),
       cache: 'no-store'
     });
-    if (res.status === 401) throw new Error('Токен GitHub недействителен или истёк (401).');
-    if (res.status === 403) throw new Error('Недостаточно прав у токена (403). Нужны права Contents: Read & Write.');
-    if (res.status === 404) throw new Error('Репозиторий или ветка не найдены (404).');
-    if (!res.ok) throw new Error('Ошибка GitHub API (' + res.status + ').');
+    if (repoRes.status === 401) throw new Error('Токен GitHub недействителен или истёк (401).');
+    if (repoRes.status === 403) throw new Error('Доступ запрещён (403). Проверьте права токена.');
+    if (repoRes.status === 404) throw new Error('Репозиторий не найден (404). Проверьте owner/repo.');
+    if (!repoRes.ok) throw new Error('Ошибка GitHub API (' + repoRes.status + ').');
+
+    var repoData = await repoRes.json();
+    if (!repoData || !repoData.permissions || repoData.permissions.push !== true) {
+      throw new Error('У этого токена нет прав на запись в репозиторий. В настройках токена выдайте Contents: Read and write.');
+    }
+
+    // 2. Проверяем существование указанной ветки
+    var brRes = await fetch('https://api.github.com/repos/' + slug + '/branches/' + encodeURIComponent(br), {
+      method: 'GET',
+      headers: ghHeaders(token),
+      cache: 'no-store'
+    });
+    if (brRes.status === 404) {
+      var defBr = repoData.default_branch || 'main';
+      throw new Error('Ветка «' + br + '» не найдена. Попробуйте ветку «' + defBr + '».');
+    }
+    if (!brRes.ok) throw new Error('Не удалось проверить ветку (' + brRes.status + ').');
+
     return { repo: slug, branch: br };
   }
 
@@ -615,9 +365,9 @@
       headers: ghHeaders(pat),
       body: JSON.stringify(body)
     });
-    if (res.status === 401) throw new Error('Токен GitHub отклонён (401). Проверьте PAT в разделе «Безопасность».');
-    if (res.status === 403) throw new Error('Нет прав на запись в репозиторий (403). Проверьте права Contents: Read & Write.');
-    if (res.status === 409) throw new Error('Конфликт версий в GitHub (409). Обновите данные и сохраните снова.');
+    if (res.status === 401) throw new Error('Токен GitHub отклонён (401). Войдите заново с актуальным токеном.');
+    if (res.status === 403) throw new Error('Нет прав на запись в репозиторий (403). Проверьте Contents: Read and write.');
+    if (res.status === 409) throw new Error('Конфликт версий в GitHub (409). Нажмите «Загрузить из GitHub» и сохраните снова.');
     if (!res.ok) {
       var errText = '';
       try {
@@ -629,39 +379,24 @@
     return res.json();
   }
 
-  global.SDCrypto = {
-    PBKDF2_ITERATIONS: PBKDF2_ITERATIONS,
+  global.SDAdmin = {
     ALLOWED_ICONS: ALLOWED_ICONS,
     bytesToBase64: bytesToBase64,
     base64ToBytes: base64ToBytes,
     utf8ToBase64: utf8ToBase64,
     base64ToUtf8: base64ToUtf8,
-    bytesToBase32: bytesToBase32,
-    base32ToBytes: base32ToBytes,
-    generateTotpSecret: generateTotpSecret,
-    formatSecretGrouped: formatSecretGrouped,
-    buildOtpAuthUri: buildOtpAuthUri,
-    computeTotp: computeTotp,
-    verifyTotp: verifyTotp,
-    encryptVault: encryptVault,
-    decryptVault: decryptVault,
-    loadStoredVault: loadStoredVault,
-    saveStoredVault: saveStoredVault,
-    clearStoredVault: clearStoredVault,
-    getLockoutState: getLockoutState,
+    loadRepoHint: loadRepoHint,
+    saveRepoHint: saveRepoHint,
     recordAuthFailure: recordAuthFailure,
     resetAuthFailures: resetAuthFailures,
     getRemainingLockoutSec: getRemainingLockoutSec,
-    evaluatePassword: evaluatePassword,
-    generateStrongPassword: generateStrongPassword,
-    fetchRemoteVault: fetchRemoteVault,
     cleanText: cleanText,
     sanitizeHttpUrl: sanitizeHttpUrl,
     sanitizeHex: sanitizeHex,
     sanitizeSiteData: sanitizeSiteData,
     validateRepoSlug: validateRepoSlug,
     validateBranch: validateBranch,
-    githubTestConnection: githubTestConnection,
+    githubVerifyWriteAccess: githubVerifyWriteAccess,
     githubGetFile: githubGetFile,
     githubPutFile: githubPutFile
   };

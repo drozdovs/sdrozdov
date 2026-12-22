@@ -1,13 +1,12 @@
 /* ==========================================================================
-   sdrozdov.com Admin — Application Controller
-   Strict DOM construction (zero innerHTML), AES-256-GCM vault + RFC 6238 TOTP.
+   sdrozdov.com Admin — Application Controller (Option A: Direct GitHub PAT)
+   Strict DOM construction (zero innerHTML), token strictly in RAM.
    ========================================================================== */
 (function () {
   'use strict';
 
-  var C = window.SDCrypto;
-  var QR = window.SDQR;
-  var INACTIVITY_MS = 15 * 60 * 1000;
+  var API = window.SDAdmin;
+  var INACTIVITY_MS = 20 * 60 * 1000;
 
   var DEFAULT_DATA = {
     version: 1,
@@ -90,29 +89,22 @@
   var DARK_SWATCHES = ['#7fd896', '#d4b483', '#8fb8ff', '#e09188', '#c3b1e1', '#f2f1ed'];
   var LIGHT_SWATCHES = ['#146c43', '#9a6725', '#1d4ed8', '#b4433a', '#6d4c9c', '#161513'];
 
-  // ---------- Session State (RAM only, wiped on lock) ----------
+  // ---------- RAM-Only Session State (wiped on lock or tab close) ----------
   var session = {
     unlocked: false,
-    masterPassword: null,
-    creds: null, // { mode, repo, branch, pat, totpSecret }
-    activeVault: null,
-    vaultSource: 'none', // 'remote' | 'local' | 'none'
+    mode: 'local', // 'github' | 'local'
+    repo: '',
+    branch: 'main',
+    pat: null,
     data: null,
     pendingAvatarDataUrl: null,
     pendingAvatarBase64: null,
     dirty: false,
     previewTheme: document.documentElement.getAttribute('data-theme') || 'dark',
-    previewReady: false,
     inactivityTimer: null,
     lockoutInterval: null
   };
 
-  var setupState = {
-    mode: 'github',
-    totpSecret: ''
-  };
-
-  // ---------- DOM Shortcuts ----------
   function $(id) { return document.getElementById(id); }
 
   function showToast(msg, kind) {
@@ -127,7 +119,6 @@
   }
 
   function showView(name) {
-    $('setupView').hidden = name !== 'setup';
     $('loginView').hidden = name !== 'login';
     $('workspaceView').hidden = name !== 'workspace';
   }
@@ -156,7 +147,7 @@
     if (!session.unlocked) return;
     clearTimeout(session.inactivityTimer);
     session.inactivityTimer = setTimeout(function () {
-      lockSession('Сессия автоматически заблокирована после 15 минут неактивности.');
+      lockSession('Сессия завершена после 20 минут неактивности.');
     }, INACTIVITY_MS);
   }
 
@@ -167,222 +158,18 @@
   function lockSession(notice) {
     clearTimeout(session.inactivityTimer);
     session.unlocked = false;
-    session.masterPassword = null;
-    session.creds = null;
+    session.pat = null;
     session.pendingAvatarDataUrl = null;
     session.pendingAvatarBase64 = null;
-    $('loginPassword').value = '';
-    $('loginOtp').value = '';
+    $('loginPat').value = '';
     $('loginError').hidden = true;
-    initLoginView();
     showView('login');
     if (notice) showToast(notice);
   }
 
-  // ---------- SETUP FLOW ----------
-  function refreshSetupTotp() {
-    setupState.totpSecret = C.generateTotpSecret();
-    var uri = C.buildOtpAuthUri(setupState.totpSecret, 'admin', 'sdrozdov.com');
-    var mount = $('setupQrMount');
-    mount.textContent = '';
-    mount.appendChild(QR.createSvgElement(uri, 148));
-    $('setupSecretText').textContent = C.formatSecretGrouped(setupState.totpSecret);
-  }
-
-  function setSetupMode(mode) {
-    setupState.mode = mode === 'local' ? 'local' : 'github';
-    $('modeGithubBtn').classList.toggle('is-active', setupState.mode === 'github');
-    $('modeLocalBtn').classList.toggle('is-active', setupState.mode === 'local');
-    $('setupGithubFields').hidden = setupState.mode !== 'github';
-    $('setupLocalHint').hidden = setupState.mode !== 'local';
-  }
-
-  $('modeGithubBtn').addEventListener('click', function () { setSetupMode('github'); });
-  $('modeLocalBtn').addEventListener('click', function () { setSetupMode('local'); });
-
-  $('setupPassword').addEventListener('input', function () {
-    var ev = C.evaluatePassword($('setupPassword').value);
-    var bar = $('setupStrengthBar');
-    bar.style.width = ev.pct + '%';
-    bar.setAttribute('data-level', ev.level);
-    $('setupStrengthLabel').textContent = ev.label;
-  });
-
-  $('genSetupPwBtn').addEventListener('click', function () {
-    var generated = C.generateStrongPassword(20);
-    $('setupPassword').type = 'text';
-    $('setupPassword').value = generated;
-    $('setupPasswordConfirm').value = generated;
-    $('setupPassword').dispatchEvent(new Event('input'));
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(generated).then(function () {
-        showToast('Сгенерирован и скопирован 20-символьный пароль — сохраните его в менеджере паролей!', 'ok');
-      }).catch(function () {
-        showToast('Сгенерирован 20-символьный пароль — обязательно сохраните его!', 'ok');
-      });
-    } else {
-      showToast('Сгенерирован 20-символьный пароль — обязательно сохраните его!', 'ok');
-    }
-  });
-
-  $('setupEnableTotp').addEventListener('change', function () {
-    $('setupTotpBlock').hidden = !$('setupEnableTotp').checked;
-  });
-
-  $('copySecretBtn').addEventListener('click', function () {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(setupState.totpSecret).then(function () {
-        showToast('Секретный ключ скопирован', 'ok');
-      }).catch(function () {
-        showToast('Выделите ключ вручную для копирования');
-      });
-    }
-  });
-
-  $('regenSecretBtn').addEventListener('click', function () {
-    refreshSetupTotp();
-    $('setupOtpCode').value = '';
-    showToast('Сгенерирован новый TOTP-ключ');
-  });
-
-  $('openImportVaultBtn').addEventListener('click', function () {
-    $('importVaultInput').click();
-  });
-
-  $('importVaultInput').addEventListener('change', function (e) {
-    var file = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > 100000) {
-      showToast('Файл хранилища слишком большой', 'err');
-      return;
-    }
-    var reader = new FileReader();
-    reader.onload = function () {
-      try {
-        var parsed = JSON.parse(String(reader.result || ''));
-        if (!parsed || parsed.v !== 1 || !parsed.salt || !parsed.iv || !parsed.ct) {
-          throw new Error('Неверный формат зашифрованного хранилища');
-        }
-        C.saveStoredVault(parsed);
-        session.activeVault = parsed;
-        session.vaultSource = 'local';
-        showToast('Хранилище импортировано. Введите пароль и OTP.', 'ok');
-        initLoginView();
-        showView('login');
-      } catch (err) {
-        showToast(err.message || 'Не удалось прочитать файл', 'err');
-      }
-    };
-    reader.readAsText(file);
-  });
-
-  $('setupForm').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    var errEl = $('setupError');
-    errEl.hidden = true;
-
-    var pw = $('setupPassword').value;
-    var pw2 = $('setupPasswordConfirm').value;
-    var totpOn = $('setupEnableTotp').checked;
-    var otpCode = $('setupOtpCode').value.trim();
-    var submitBtn = $('setupSubmitBtn');
-
-    try {
-      var pwEval = C.evaluatePassword(pw);
-      if (setupState.mode === 'github') {
-        if (!pwEval.cloudSafe) {
-          throw new Error('Для облачного vault.enc.json нужен надёжный мастер-пароль: от 14 символов и минимум 3 типа (заглавные, строчные, цифры, спецсимволы). Можно нажать «Сгенерировать 20 симв.».');
-        }
-      } else if (pw.length < 10) {
-        throw new Error('Мастер-пароль должен быть не короче 10 символов.');
-      }
-      if (pw !== pw2) throw new Error('Пароли не совпадают.');
-
-      var repo = '';
-      var branch = 'main';
-      var pat = '';
-
-      if (setupState.mode === 'github') {
-        repo = $('setupRepo').value.trim();
-        branch = $('setupBranch').value.trim() || 'main';
-        pat = $('setupPat').value.trim();
-        if (!repo || !pat) {
-          throw new Error('Укажите репозиторий (owner/repo) и GitHub Fine-Grained Token, либо выберите «Локальный режим».');
-        }
-      }
-
-      if (totpOn) {
-        var okOtp = await C.verifyTotp(setupState.totpSecret, otpCode, { allowReplay: true });
-        if (!okOtp) {
-          throw new Error('Неверный 6-значный OTP-код. Проверьте время на телефоне и введите актуальный код из аутентификатора.');
-        }
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Проверка и шифрование…';
-
-      if (setupState.mode === 'github') {
-        var tested = await C.githubTestConnection(repo, branch, pat);
-        repo = tested.repo;
-        branch = tested.branch;
-      }
-
-      var creds = {
-        mode: setupState.mode,
-        repo: repo,
-        branch: branch,
-        pat: pat,
-        totpSecret: totpOn ? setupState.totpSecret : ''
-      };
-
-      var vault = await C.encryptVault(creds, pw);
-      C.saveStoredVault(vault);
-      session.activeVault = vault;
-      session.vaultSource = 'local';
-
-      if (setupState.mode === 'github') {
-        submitBtn.textContent = 'Публикация vault.enc.json…';
-        var vaultJson = JSON.stringify(vault, null, 2) + '\n';
-        await C.githubPutFile(
-          repo,
-          branch,
-          pat,
-          'admin/vault.enc.json',
-          C.utf8ToBase64(vaultJson),
-          'Publish encrypted admin vault (AES-256-GCM + PBKDF2 600k)'
-        );
-        session.vaultSource = 'remote';
-      }
-
-      C.resetAuthFailures();
-
-      // Очистить чувствительные поля формы
-      $('setupPassword').type = 'password';
-      $('setupPassword').value = '';
-      $('setupPasswordConfirm').value = '';
-      $('setupPat').value = '';
-      $('setupOtpCode').value = '';
-
-      await enterWorkspace(creds, pw);
-      showToast(
-        setupState.mode === 'github'
-          ? 'Хранилище зашифровано и опубликовано в admin/vault.enc.json — вход работает с любого устройства!'
-          : 'Локальное зашифрованное хранилище создано',
-        'ok'
-      );
-    } catch (err) {
-      errEl.textContent = err.message || 'Ошибка настройки';
-      errEl.hidden = false;
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Зашифровать и открыть панель';
-    }
-  });
-
-  // ---------- LOGIN / UNLOCK FLOW ----------
+  // ---------- LOGIN FLOW ----------
   function updateLockoutUI() {
-    var rem = C.getRemainingLockoutSec();
+    var rem = API.getRemainingLockoutSec();
     var btn = $('loginSubmitBtn');
     var errEl = $('loginError');
     if (rem > 0) {
@@ -406,31 +193,6 @@
     }, 500);
   }
 
-  function initLoginView() {
-    var vault = session.activeVault || C.loadStoredVault();
-    session.activeVault = vault;
-    var hasTotp = vault ? vault.hasTotp !== false : true;
-    var isRemote = session.vaultSource === 'remote';
-    $('loginOtpField').hidden = !hasTotp;
-    $('resetVaultFromLoginBtn').hidden = isRemote;
-    $('remoteVaultNote').hidden = !isRemote;
-    $('loginSubDesc').textContent = hasTotp
-      ? 'Введите мастер-пароль и 6-значный код из приложения-аутентификатора.'
-      : 'Введите мастер-пароль для расшифровки хранилища.';
-    startLockoutTicker();
-  }
-
-  // Автоочистка пробелов и дефисов при вставке OTP-кода (например "123 456" -> "123456")
-  function bindOtpSanitizer(el) {
-    if (!el) return;
-    el.addEventListener('input', function () {
-      var clean = el.value.replace(/\D/g, '').slice(0, 6);
-      if (el.value !== clean) el.value = clean;
-    });
-  }
-  bindOtpSanitizer($('setupOtpCode'));
-  bindOtpSanitizer($('loginOtp'));
-
   $('loginForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     if (updateLockoutUI()) return;
@@ -438,101 +200,80 @@
     var errEl = $('loginError');
     errEl.hidden = true;
     var btn = $('loginSubmitBtn');
-    var pw = $('loginPassword').value;
-    var otp = $('loginOtp').value.replace(/\D/g, '');
-    var vault = session.activeVault || C.loadStoredVault();
-
-    if (!vault) {
-      showView('setup');
-      return;
-    }
+    var repoInput = $('loginRepo').value.trim();
+    var branchInput = $('loginBranch').value.trim() || 'main';
+    var patInput = $('loginPat').value.trim();
 
     btn.disabled = true;
-    btn.textContent = 'Расшифровка…';
+    btn.textContent = 'Проверка прав в GitHub…';
 
     try {
-      var creds;
-      try {
-        creds = await C.decryptVault(vault, pw);
-      } catch (decErr) {
-        throw new Error('Неверный мастер-пароль. Проверьте раскладку клавиатуры, регистр и отсутствие лишних пробелов.');
-      }
+      var verified = await API.githubVerifyWriteAccess(repoInput, branchInput, patInput);
+      API.resetAuthFailures();
+      API.saveRepoHint(verified.repo, verified.branch);
 
-      if (creds.totpSecret) {
-        if (!/^\d{6}$/.test(otp)) {
-          throw new Error('Введите ровно 6 цифр из приложения-аутентификатора.');
-        }
-        var otpRes = await C.verifyTotp(creds.totpSecret, otp, { detailed: true });
-        if (!otpRes.ok) {
-          if (otpRes.reason === 'replay') {
-            throw new Error('Этот OTP-код уже использовался — дождитесь нового кода (обновляется каждые 30 сек).');
-          }
-          throw new Error('Неверный 6-значный OTP-код. Проверьте, что выбран нужный ключ в аутентификаторе и синхронизировано время на телефоне.');
-        }
-      }
+      // Не стираем сразу до навигации, чтобы менеджер паролей успел предложить сохранение,
+      // но чистим поле после входа
+      $('loginPat').value = '';
 
-      C.resetAuthFailures();
-      $('loginPassword').value = '';
-      $('loginOtp').value = '';
-      await enterWorkspace(creds, pw);
+      await enterWorkspace({
+        mode: 'github',
+        repo: verified.repo,
+        branch: verified.branch,
+        pat: patInput
+      });
+      showToast('Вход выполнен — права на запись подтверждены GitHub', 'ok');
     } catch (err) {
-      C.recordAuthFailure();
+      API.recordAuthFailure();
       errEl.textContent = err.message || 'Ошибка входа';
       errEl.hidden = false;
       startLockoutTicker();
     } finally {
-      if (C.getRemainingLockoutSec() <= 0) {
+      if (API.getRemainingLockoutSec() <= 0) {
         btn.disabled = false;
       }
-      btn.textContent = 'Разблокировать';
+      btn.textContent = 'Войти';
     }
   });
 
-  $('resetVaultFromLoginBtn').addEventListener('click', function () {
-    if (!window.confirm('Удалить зашифрованное хранилище в этом браузере? Данные сайта на GitHub не пострадают — нужно будет настроить вход заново.')) {
-      return;
-    }
-    C.clearStoredVault();
-    refreshSetupTotp();
-    setSetupMode('github');
-    showView('setup');
-    showToast('Локальное хранилище очищено');
+  $('localModeBtn').addEventListener('click', async function () {
+    await enterWorkspace({ mode: 'local', repo: '', branch: 'main', pat: null });
+    showToast('Открыт локальный режим — изменения скачиваются как data.json');
   });
 
   // ---------- WORKSPACE INITIALIZATION ----------
-  async function loadInitialData(creds) {
-    // 1. Если подключён GitHub — сначала пробуем свежий data.json прямо из репозитория
-    if (creds.mode === 'github' && creds.repo && creds.pat) {
+  async function loadInitialData(cfg) {
+    if (cfg.mode === 'github' && cfg.repo && cfg.pat) {
       try {
-        var ghFile = await C.githubGetFile(creds.repo, creds.branch, creds.pat, 'data.json');
+        var ghFile = await API.githubGetFile(cfg.repo, cfg.branch, cfg.pat, 'data.json');
         if (ghFile && ghFile.text) {
-          return C.sanitizeSiteData(JSON.parse(ghFile.text));
+          return API.sanitizeSiteData(JSON.parse(ghFile.text));
         }
       } catch (e) {
-        showToast('Не удалось прочитать data.json из GitHub, загружена локальная версия', 'err');
+        showToast('Не удалось прочитать data.json из GitHub, загружена локальная копия', 'err');
       }
     }
-    // 2. Иначе пробуем ../data.json с того же хоста
     if (window.location.protocol !== 'file:') {
       try {
-        var res = await fetch('../data.json', { cache: 'no-cache' });
+        var res = await fetch('../data.json?t=' + Date.now(), { cache: 'no-store' });
         if (res.ok) {
-          return C.sanitizeSiteData(await res.json());
+          return API.sanitizeSiteData(await res.json());
         }
       } catch (e) {}
     }
-    // 3. Фолбэк (для file://)
-    return C.sanitizeSiteData(DEFAULT_DATA);
+    return API.sanitizeSiteData(DEFAULT_DATA);
   }
 
-  async function enterWorkspace(creds, masterPassword) {
+  async function enterWorkspace(cfg) {
     session.unlocked = true;
-    session.creds = creds;
-    session.masterPassword = masterPassword;
+    session.mode = cfg.mode;
+    session.repo = cfg.repo || '';
+    session.branch = cfg.branch || 'main';
+    session.pat = cfg.pat || null;
     session.pendingAvatarDataUrl = null;
     session.pendingAvatarBase64 = null;
 
-    session.data = await loadInitialData(creds);
+    session.data = await loadInitialData(cfg);
     setDirty(false);
     updateConnectionUI();
     populateAllEditors();
@@ -542,22 +283,11 @@
   }
 
   function updateConnectionUI() {
-    var creds = session.creds || {};
-    var isGh = creds.mode === 'github' && Boolean(creds.repo && creds.pat);
-    $('connStatusText').textContent = isGh ? ('GitHub: ' + creds.repo) : 'Локальный режим';
+    var isGh = session.mode === 'github' && Boolean(session.repo && session.pat);
+    $('connStatusText').textContent = isGh ? ('GitHub: ' + session.repo) : 'Локальный режим';
     $('connStatusDot').className = 'status-dot' + (isGh ? '' : ' status-dot--warn');
     $('publishBtn').textContent = isGh ? 'Опубликовать в GitHub' : 'Скачать data.json';
-    $('secTotpStatus').textContent = creds.totpSecret ? 'Включено (TOTP 6 цифр)' : 'Отключено';
-    $('secCloudVaultStatus').textContent = session.vaultSource === 'remote'
-      ? 'Активно (vault.enc.json)'
-      : (isGh ? 'Не опубликовано' : 'Только локально');
-    $('syncVaultToGithubBtn').disabled = !isGh;
-    $('syncVaultToGithubBtn').textContent = session.vaultSource === 'remote'
-      ? 'Обновить vault.enc.json в GitHub'
-      : 'Опубликовать vault.enc.json в GitHub';
-    $('secRepo').value = creds.repo || '';
-    $('secBranch').value = creds.branch || 'main';
-    $('secPat').value = '';
+    $('secAuthMode').textContent = isGh ? 'GitHub API (write check)' : 'Локальный режим';
     $('syncFromGithubBtn').disabled = !isGh;
   }
 
@@ -584,15 +314,11 @@
   window.addEventListener('message', function (ev) {
     if (!ev || ev.origin !== window.location.origin || ev.origin === 'null') return;
     if (ev.data && ev.data.type === 'sd-preview-ready') {
-      session.previewReady = true;
       syncPreview();
     }
   });
 
-  $('previewFrame').addEventListener('load', function () {
-    session.previewReady = true;
-    syncPreview();
-  });
+  $('previewFrame').addEventListener('load', syncPreview);
 
   document.querySelectorAll('[data-pv-size]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -614,7 +340,6 @@
     });
   });
 
-  // Mobile Editor / Preview Switch
   document.querySelectorAll('[data-mobile-switch]').forEach(function (b) {
     b.addEventListener('click', function () {
       var view = b.getAttribute('data-mobile-switch');
@@ -626,7 +351,6 @@
     });
   });
 
-  // Tabs Navigation
   document.querySelectorAll('[data-tab]').forEach(function (tabBtn) {
     tabBtn.addEventListener('click', function () {
       var name = tabBtn.getAttribute('data-tab');
@@ -680,14 +404,12 @@
     renderSwatches();
   }
 
-  // Profile fields
   $('fieldName').addEventListener('input', function (e) { session.data.profile.name = e.target.value; onDataEdited(); });
   $('fieldSubtitle').addEventListener('input', function (e) { session.data.profile.subtitle = e.target.value; onDataEdited(); });
   $('fieldInitials').addEventListener('input', function (e) { session.data.profile.initials = e.target.value; onDataEdited(); });
   $('fieldTagMark').addEventListener('input', function (e) { session.data.profile.tagMark = e.target.value; onDataEdited(); });
   $('fieldBio').addEventListener('input', function (e) { session.data.profile.bio = e.target.value; onDataEdited(); });
 
-  // Section titles & footer & SEO
   $('fieldProjectsLabel').addEventListener('input', function (e) { session.data.sections.projectsLabel = e.target.value; onDataEdited(); });
   $('fieldSocialsLabel').addEventListener('input', function (e) { session.data.sections.socialsLabel = e.target.value; onDataEdited(); });
   $('fieldContactsLabel').addEventListener('input', function (e) { session.data.sections.contactsLabel = e.target.value; onDataEdited(); });
@@ -696,13 +418,12 @@
   $('fieldSeoTitle').addEventListener('input', function (e) { session.data.seo.title = e.target.value; onDataEdited(); });
   $('fieldSeoDesc').addEventListener('input', function (e) { session.data.seo.description = e.target.value; onDataEdited(); });
 
-  // Appearance
   $('fieldDefaultTheme').addEventListener('change', function (e) { session.data.appearance.defaultTheme = e.target.value; onDataEdited(); });
   $('fieldAvatarShape').addEventListener('change', function (e) { session.data.appearance.avatarShape = e.target.value; onDataEdited(); });
   $('fieldShowPreloader').addEventListener('change', function (e) { session.data.appearance.showPreloader = e.target.checked; onDataEdited(); });
 
   function updateAccent(which, hex) {
-    var clean = C.sanitizeHex(hex, null);
+    var clean = API.sanitizeHex(hex, null);
     if (!clean) return;
     if (which === 'dark') {
       session.data.appearance.accentDark = clean;
@@ -740,7 +461,7 @@
     build('lightSwatches', LIGHT_SWATCHES, session.data.appearance.accentLight, 'light');
   }
 
-  // ---------- Avatar Upload (Canvas 512x512 JPEG — strips EXIF/GPS metadata!) ----------
+  // ---------- Avatar Upload (Canvas 512x512 JPEG — strips EXIF/GPS) ----------
   $('uploadAvatarBtn').addEventListener('click', function () { $('avatarFileInput').click(); });
 
   $('resetAvatarBtn').addEventListener('click', function () {
@@ -774,8 +495,6 @@
         canvas.width = size;
         canvas.height = size;
         var ctx = canvas.getContext('2d');
-
-        // Center-crop square
         var side = Math.min(img.width, img.height);
         var sx = Math.floor((img.width - side) / 2);
         var sy = Math.floor((img.height - side) / 2);
@@ -827,14 +546,13 @@
 
   function addTagFromInput() {
     var input = $('newTagInput');
-    var raw = C.cleanText(input.value, 40);
+    var raw = API.cleanText(input.value, 40);
     if (!raw) return;
     if (session.data.profile.tags.length >= 24) {
       showToast('Максимум 24 тега', 'err');
       return;
     }
-    var parts = raw.split(/\s+/);
-    parts.forEach(function (part) {
+    raw.split(/\s+/).forEach(function (part) {
       var p = part.trim();
       if (!p) return;
       if (!p.startsWith('#')) p = '#' + p;
@@ -855,7 +573,7 @@
     }
   });
 
-  // ---------- Helper: Build Labeled Field & Select ----------
+  // ---------- Helpers ----------
   function makeLabeledInput(labelText, value, opts) {
     opts = opts || {};
     var label = document.createElement('label');
@@ -869,9 +587,7 @@
     inp.value = value || '';
     if (opts.placeholder) inp.placeholder = opts.placeholder;
     if (opts.maxLength) inp.maxLength = opts.maxLength;
-    inp.addEventListener('input', function () {
-      opts.onInput(inp.value);
-    });
+    inp.addEventListener('input', function () { opts.onInput(inp.value); });
     label.appendChild(sp);
     label.appendChild(inp);
     return label;
@@ -1152,7 +868,7 @@
   }
 
   function triggerBase64Download(filename, base64, mimeType) {
-    var bytes = C.base64ToBytes(base64);
+    var bytes = API.base64ToBytes(base64);
     var blob = new Blob([bytes], { type: mimeType });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -1166,17 +882,15 @@
 
   $('publishBtn').addEventListener('click', async function () {
     var btn = $('publishBtn');
-    var cleanData = C.sanitizeSiteData(session.data);
+    var cleanData = API.sanitizeSiteData(session.data);
 
-    // Если загружен новый аватар — добавляем кэш-бастер к avatar.jpg чтобы браузеры сразу показали новое фото
     if (session.pendingAvatarBase64) {
       cleanData.profile.avatar = 'avatar.jpg?v=' + Math.floor(Date.now() / 1000);
     }
 
     var jsonText = JSON.stringify(cleanData, null, 2) + '\n';
-    var creds = session.creds;
 
-    if (creds.mode !== 'github' || !creds.repo || !creds.pat) {
+    if (session.mode !== 'github' || !session.repo || !session.pat) {
       triggerFileDownload('data.json', jsonText);
       if (session.pendingAvatarBase64) {
         triggerBase64Download('avatar.jpg', session.pendingAvatarBase64, 'image/jpeg');
@@ -1193,10 +907,10 @@
 
     try {
       if (session.pendingAvatarBase64) {
-        await C.githubPutFile(
-          creds.repo,
-          creds.branch,
-          creds.pat,
+        await API.githubPutFile(
+          session.repo,
+          session.branch,
+          session.pat,
           'avatar.jpg',
           session.pendingAvatarBase64,
           'Update avatar.jpg via admin panel'
@@ -1206,12 +920,12 @@
         $('resetAvatarBtn').hidden = true;
       }
 
-      await C.githubPutFile(
-        creds.repo,
-        creds.branch,
-        creds.pat,
+      await API.githubPutFile(
+        session.repo,
+        session.branch,
+        session.pat,
         'data.json',
-        C.utf8ToBase64(jsonText),
+        API.utf8ToBase64(jsonText),
         'Update biolink data.json via admin panel'
       );
 
@@ -1228,117 +942,17 @@
     }
   });
 
-  // ---------- SECURITY TAB ACTIONS ----------
+  // ---------- SECURITY & DATA TAB ----------
   $('lockBtn').addEventListener('click', function () {
-    lockSession('Панель заблокирована');
-  });
-
-  async function syncVaultToGithubIfEligible(vaultObj) {
-    var creds = session.creds;
-    if (!creds || creds.mode !== 'github' || !creds.repo || !creds.pat) return false;
-    var vaultJson = JSON.stringify(vaultObj, null, 2) + '\n';
-    await C.githubPutFile(
-      creds.repo,
-      creds.branch,
-      creds.pat,
-      'admin/vault.enc.json',
-      C.utf8ToBase64(vaultJson),
-      'Update encrypted admin vault (AES-256-GCM + PBKDF2 600k)'
-    );
-    session.activeVault = vaultObj;
-    session.vaultSource = 'remote';
-    updateConnectionUI();
-    return true;
-  }
-
-  $('syncVaultToGithubBtn').addEventListener('click', async function () {
-    var btn = $('syncVaultToGithubBtn');
-    var pwEval = C.evaluatePassword(session.masterPassword);
-    if (!pwEval.cloudSafe) {
-      showToast('Сначала задайте мастер-пароль от 14 символов (3 типа символов) ниже в блоке «Смена мастер-пароля»', 'err');
-      return;
-    }
-    btn.disabled = true;
-    var prev = btn.textContent;
-    btn.textContent = 'Публикация…';
-    try {
-      var vault = await C.encryptVault(session.creds, session.masterPassword);
-      C.saveStoredVault(vault);
-      await syncVaultToGithubIfEligible(vault);
-      showToast('admin/vault.enc.json опубликован! Через ~30–60 сек вход заработает в инкогнито и на любом устройстве.', 'ok');
-    } catch (err) {
-      showToast(err.message || 'Не удалось опубликовать vault.enc.json', 'err');
-    } finally {
-      btn.disabled = false;
-      updateConnectionUI();
-    }
-  });
-
-  $('genNewPwBtn').addEventListener('click', function () {
-    var generated = C.generateStrongPassword(20);
-    $('secNewPw').type = 'text';
-    $('secNewPw').value = generated;
-    $('secNewPw2').value = generated;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(generated).then(function () {
-        showToast('Сгенерирован и скопирован 20-символьный пароль — сохраните его!', 'ok');
-      }).catch(function () {
-        showToast('Сгенерирован 20-символьный пароль — сохраните его!', 'ok');
-      });
-    }
-  });
-
-  $('saveGithubCfgBtn').addEventListener('click', async function () {
-    var btn = $('saveGithubCfgBtn');
-    var repo = $('secRepo').value.trim();
-    var branch = $('secBranch').value.trim() || 'main';
-    var pat = $('secPat').value.trim() || session.creds.pat;
-
-    if (!repo || !pat) {
-      showToast('Укажите репозиторий и GitHub Fine-Grained Token', 'err');
-      return;
-    }
-
-    btn.disabled = true;
-    btn.textContent = 'Проверка…';
-    try {
-      var tested = await C.githubTestConnection(repo, branch, pat);
-      session.creds.mode = 'github';
-      session.creds.repo = tested.repo;
-      session.creds.branch = tested.branch;
-      session.creds.pat = pat;
-
-      var vault = await C.encryptVault(session.creds, session.masterPassword);
-      C.saveStoredVault(vault);
-      session.activeVault = vault;
-
-      var cloudUpdated = false;
-      if (C.evaluatePassword(session.masterPassword).cloudSafe) {
-        await syncVaultToGithubIfEligible(vault);
-        cloudUpdated = true;
-      }
-      updateConnectionUI();
-      showToast(
-        cloudUpdated
-          ? 'Подключение проверено, admin/vault.enc.json обновлён в GitHub'
-          : 'Подключение сохранено локально. Задайте пароль от 14 символов, чтобы опубликовать vault.enc.json.',
-        'ok'
-      );
-    } catch (err) {
-      showToast(err.message || 'Ошибка подключения к GitHub', 'err');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Проверить и сохранить';
-    }
+    lockSession('Сессия закрыта, токен очищен из памяти');
   });
 
   $('syncFromGithubBtn').addEventListener('click', async function () {
-    var creds = session.creds;
-    if (creds.mode !== 'github' || !creds.repo || !creds.pat) return;
+    if (session.mode !== 'github' || !session.repo || !session.pat) return;
     try {
-      var f = await C.githubGetFile(creds.repo, creds.branch, creds.pat, 'data.json');
+      var f = await API.githubGetFile(session.repo, session.branch, session.pat, 'data.json');
       if (!f || !f.text) throw new Error('Файл data.json ещё не существует в репозитории.');
-      session.data = C.sanitizeSiteData(JSON.parse(f.text));
+      session.data = API.sanitizeSiteData(JSON.parse(f.text));
       populateAllEditors();
       setDirty(false);
       syncPreview();
@@ -1348,56 +962,8 @@
     }
   });
 
-  $('changePwBtn').addEventListener('click', async function () {
-    var btn = $('changePwBtn');
-    var pw1 = $('secNewPw').value;
-    var pw2 = $('secNewPw2').value;
-    var isGh = session.creds && session.creds.mode === 'github' && Boolean(session.creds.repo && session.creds.pat);
-    if (isGh && !C.evaluatePassword(pw1).cloudSafe) {
-      showToast('Для облачного vault.enc.json нужен пароль от 14 символов и 3 типа символов (A-z, 0-9, !@#)', 'err');
-      return;
-    }
-    if (pw1.length < 10) {
-      showToast('Новый пароль должен содержать минимум 10 символов', 'err');
-      return;
-    }
-    if (pw1 !== pw2) {
-      showToast('Пароли не совпадают', 'err');
-      return;
-    }
-    btn.disabled = true;
-    btn.textContent = 'Перешифровка…';
-    try {
-      var vault = await C.encryptVault(session.creds, pw1);
-      C.saveStoredVault(vault);
-      session.masterPassword = pw1;
-      session.activeVault = vault;
-
-      var synced = false;
-      if (isGh) {
-        await syncVaultToGithubIfEligible(vault);
-        synced = true;
-      }
-
-      $('secNewPw').type = 'password';
-      $('secNewPw').value = '';
-      $('secNewPw2').value = '';
-      showToast(
-        synced
-          ? 'Пароль обновлён (PBKDF2 600k) и синхронизирован в admin/vault.enc.json'
-          : 'Мастер-пароль обновлён, локальное хранилище перешифровано',
-        'ok'
-      );
-    } catch (err) {
-      showToast(err.message || 'Не удалось сменить пароль', 'err');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Перешифровать и синхронизировать';
-    }
-  });
-
   $('downloadDataBtn').addEventListener('click', function () {
-    var clean = C.sanitizeSiteData(session.data);
+    var clean = API.sanitizeSiteData(session.data);
     triggerFileDownload('data.json', JSON.stringify(clean, null, 2) + '\n');
     showToast('Файл data.json скачан', 'ok');
   });
@@ -1418,7 +984,7 @@
     reader.onload = function () {
       try {
         var parsed = JSON.parse(String(reader.result || ''));
-        session.data = C.sanitizeSiteData(parsed);
+        session.data = API.sanitizeSiteData(parsed);
         populateAllEditors();
         onDataEdited();
         showToast('Данные из data.json импортированы и проверены', 'ok');
@@ -1429,78 +995,12 @@
     reader.readAsText(file);
   });
 
-  $('exportVaultBtn').addEventListener('click', function () {
-    var vault = session.activeVault || C.loadStoredVault();
-    if (!vault) {
-      showToast('Хранилище не найдено', 'err');
-      return;
-    }
-    triggerFileDownload('vault.enc.json', JSON.stringify(vault, null, 2) + '\n');
-    showToast('Зашифрованное хранилище скачано', 'ok');
-  });
-
-  $('wipeVaultBtn').addEventListener('click', function () {
-    if (!window.confirm('Удалить локальное хранилище из этого браузера?')) return;
-    C.clearStoredVault();
-    session.unlocked = false;
-    session.masterPassword = null;
-    session.creds = null;
-    if (session.vaultSource === 'remote' && session.activeVault) {
-      initLoginView();
-      showView('login');
-      showToast('Локальный кэш очищен. Активно облачное хранилище vault.enc.json.');
-    } else {
-      session.activeVault = null;
-      session.vaultSource = 'none';
-      refreshSetupTotp();
-      setSetupMode('github');
-      showView('setup');
-      showToast('Локальное хранилище удалено');
-    }
-  });
-
   // ---------- BOOTSTRAP ----------
-  (async function boot() {
-    var remote = await C.fetchRemoteVault();
-    var local = C.loadStoredVault();
-
-    // Если есть оба хранилища — берём более свежее (например, пока GitHub Pages пересобирается после смены пароля)
-    if (remote && local) {
-      var rTime = Date.parse(remote.updatedAt || '') || 0;
-      var lTime = Date.parse(local.updatedAt || '') || 0;
-      if (lTime > rTime) {
-        session.activeVault = local;
-        session.vaultSource = 'local';
-      } else {
-        session.activeVault = remote;
-        session.vaultSource = 'remote';
-      }
-      initLoginView();
-      showView('login');
-      return;
-    }
-
-    if (remote) {
-      session.activeVault = remote;
-      session.vaultSource = 'remote';
-      initLoginView();
-      showView('login');
-      return;
-    }
-
-    if (local) {
-      session.activeVault = local;
-      session.vaultSource = 'local';
-      initLoginView();
-      showView('login');
-      return;
-    }
-
-    // Первичная настройка
-    session.activeVault = null;
-    session.vaultSource = 'none';
-    refreshSetupTotp();
-    setSetupMode('github');
-    showView('setup');
+  (function boot() {
+    var hint = API.loadRepoHint();
+    if (hint.repo) $('loginRepo').value = hint.repo;
+    $('loginBranch').value = hint.branch || 'main';
+    startLockoutTicker();
+    showView('login');
   })();
 })();
